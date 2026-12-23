@@ -14,7 +14,7 @@ An automated bot that monitors public webcams for aurora borealis (northern ligh
 
 ## Why ALOMAR?
 
-- **Location:** ALOMAR sits at 69.2800° N, 16.0100° E on Andøya, inside the auroral oval. At this geomagnetic latitude (around 67° N), Kp 1 is usually enough to see aurora.
+- **Location:** ALOMAR sits at 69.2800° N, 16.0100° E on Andøya, inside the auroral oval. At this geomagnetic latitude (around 67° N), Kp 1 is usually enough to see aurora, but this bot uses a conservative `min_kp_index: 3`.
 - **Polar night:** The sun does not rise from late November to mid-January. The bot uses astronomical twilight from `sun_schedule.json`, so it still runs through the dark hours.
 - **All-sky camera:** The BACC 6 camera (ZWO ASI174MC, F/1.4, 185° circular FOV) looks straight up, so it catches aurora overhead. Trolltinden is the only backup, adding a scenic view of west Andøya.
 - **Weather context:** The [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html) provides local temperature, wind, humidity and pressure — useful context, though not a cloud-cover feed.
@@ -85,10 +85,12 @@ Manually trigger **Aurora Borealis Bot** from the Actions tab with **Run workflo
 
 The Kp gate is inclusive: a run starts when the YR.no Kp index is greater than or equal to `min_kp_index`.
 
-- `min_kp_index: 1` — **ALOMAR default**; very sensitive, best for 66–74° N. At ALOMAR, Kp 1 is usually enough.
+- `min_kp_index: 1` — very sensitive; best for 66–74° N if you want maximum sensitivity.
 - `min_kp_index: 2` — moderate; good for roughly 62–66° N.
-- `min_kp_index: 3` — conservative; good for roughly 60–62° N.
+- `min_kp_index: 3` — **ALOMAR setting**; conservative, fewer posts and false positives.
 - `min_kp_index: 4+` — only strong events / lower latitudes.
+
+This repository is configured with `min_kp_index: 3`. At ALOMAR's latitude Kp 1 is often enough to see aurora, but 3 reduces posts and false positives; lower it to 1–2 if you want more detections.
 
 See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/articles/4411702484754-Aurora-forecast-on-Yr) for the latitude threshold table.
 
@@ -96,13 +98,13 @@ See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/artic
 
 **ALOMAR / Andøya (69.28° N, 16.01° E)**
 - YR.no coverage is excellent; use the Andenes ID `1-299319`.
-- Use `min_kp_index: 1` (the default here). The YR threshold table puts 66–74° N at Kp 0, so 1 is a small safety margin.
+- The current setting is `min_kp_index: 3` (conservative). Kp 1 is often enough at this latitude, but 3 reduces posts; lower it to 1–2 if you want more detections.
 - Prefer the all-sky camera for overhead aurora; Trolltinden is the only backup and adds a horizon/context view.
 - Polar night: the sun stays below the horizon, but the bot still runs during astronomical darkness. Check the twilight times in `sun_schedule.json`.
 
 **Norway / Northern Scandinavia (other sites)**
 - YR.no coverage is excellent; choose the nearest location ID.
-- Use `min_kp_index: 1` for 66–74° N, `2` for roughly 62–66° N, and `3` for roughly 60–62° N.
+- For 66–74° N, start at 1–2 (ALOMAR uses 3, conservatively); for roughly 62–66° N, use 2; for roughly 60–62° N, use 3.
 
 **Scotland / Northern UK**
 - Check YR.no availability first.
@@ -182,7 +184,7 @@ Example entry:
 
 **"Polar night / sun never rises"** — Expected from late November to mid-January. The bot still uses astronomical twilight, not sunrise/sunset, so it can run through the dark hours. Check `sun_schedule.json` for the current twilight window.
 
-**"Kp below threshold"** — Aurora activity is too low. At ALOMAR, try `min_kp_index: 1` (already the default). If the YR.no feed is stale, check the [YR.no aurora page](https://www.yr.no/) for Andenes.
+**"Kp below threshold"** — Aurora activity is too low. ALOMAR currently uses `min_kp_index: 3` (conservative); lower it to 1–2 for more detections, or raise it to 4+ for fewer. If the YR.no feed is stale, check the [YR.no aurora page](https://www.yr.no/) for Andenes.
 
 **"YR.no location not found"** — Invalid `yr_location_id`. ALOMAR uses `1-299319` (Andenes); verify the ID in the YR.no location/API URL.
 

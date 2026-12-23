@@ -6,7 +6,7 @@
     "yr_location_id": "1-299319"
   },
   "aurora": {
-    "min_kp_index": 1,
+    "min_kp_index": 3,
     "max_runtime_minutes": 20,
     "images_per_session": 30
   },
