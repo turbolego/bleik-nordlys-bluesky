@@ -2,7 +2,7 @@
 
 An automated bot that monitors public webcams for aurora borealis (northern lights) and posts detections to Bluesky. This repository is preconfigured for **ALOMAR** (Arctic Lidar Observatory for Middle Atmosphere Research) on Andøya, Norway — **69.2800° N, 16.0100° E** (69° 16.80' N, 016° 00.60' E).
 
-The primary source is the **BACC 6 all-sky camera at ALOMAR** (ZWO ASI174MC, 185° fisheye, updated every 5 minutes). The UiT **TGO All-sky Camera 2** and the YR.no scenic cams around Andenes are configured as backups.
+The primary source is the **BACC 6 all-sky camera at ALOMAR** (ZWO ASI174MC, 185° fisheye, updated every 5 minutes). The YR.no scenic cams around Andenes are configured as backups.
 
 <p align="center">
   <a href="https://kho.unis.no/data/BACC_ALOMAR.html">
@@ -16,7 +16,7 @@ The primary source is the **BACC 6 all-sky camera at ALOMAR** (ZWO ASI174MC, 185
 
 - **Location:** ALOMAR sits at 69.2800° N, 16.0100° E on Andøya, inside the auroral oval. At this geomagnetic latitude (around 67° N), Kp 1 is usually enough to see aurora.
 - **Polar night:** The sun does not rise from late November to mid-January. The bot uses astronomical twilight from `sun_schedule.json`, so it still runs through the dark hours.
-- **All-sky cameras:** The BACC 6 camera (ZWO ASI174MC, F/1.4, 185° circular FOV) and the TGO All-sky Camera 2 look straight up, so they catch aurora overhead. The YR.no cams add scenic views of Andenes and Trolltinden.
+- **All-sky camera:** The BACC 6 camera (ZWO ASI174MC, F/1.4, 185° circular FOV) looks straight up, so it catches aurora overhead. The YR.no cams add scenic views of Andenes and Trolltinden.
 - **Weather context:** The [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html) provides local temperature, wind, humidity and pressure — useful context, though not a cloud-cover feed.
 
 ## 🚀 Quick Start
@@ -54,10 +54,6 @@ Edit `webcam_locations.json` to add or replace public image URLs. The repository
       "urls": ["https://kho.unis.no/upload/Alomar.jpg"]
     },
     {
-      "place": "TGO All-sky Camera 2 (ALOMAR)",
-      "urls": ["https://fox.phys.uit.no/ASC/Latest_ASC02.png"]
-    },
-    {
       "place": "Kleivodden, Andenes",
       "urls": ["https://www.yr.no/webcams/3/600/1800320_1"]
     }
@@ -65,7 +61,7 @@ Edit `webcam_locations.json` to add or replace public image URLs. The repository
 }
 ```
 
-Use direct, publicly accessible image files (JPEG or PNG), not pages that embed the image. The BACC 6 feed updates every 5 minutes; the TGO feed refreshes every 15 seconds when the Sun is more than 2° below the horizon; the YR.no cams refresh periodically. If a feed is unavailable or in daylight, the bot skips it and tries the next camera. `webcam_locations.example.json` contains the full list.
+Use direct, publicly accessible image files (JPEG or PNG), not pages that embed the image. The BACC 6 feed updates every 5 minutes; the YR.no cams refresh periodically. If a feed is unavailable or in daylight, the bot skips it and tries the next camera. `webcam_locations.example.json` contains the full list.
 
 ### 4. Set up GitHub Actions
 
@@ -124,7 +120,7 @@ See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/artic
 
 1. **Darkness gate** — reads the cached astronomical twilight times in `sun_schedule.json` and exits if it is not dark. At ALOMAR in mid-December, astronomical night is roughly 16:10–05:39 UTC.
 2. **Kp index gate** — queries the YR.no aurora forecast for location `1-299319` and exits if Kp is below `min_kp_index`.
-3. **Image download** — fetches frames from the configured cameras, starting with the BACC 6 ALOMAR all-sky camera, then TGO Camera 2 and the YR.no scenic cams.
+3. **Image download** — fetches frames from the configured cameras, starting with the BACC 6 ALOMAR all-sky camera, then the YR.no scenic cams.
 4. **Color pre-filter** — fast heuristic for aurora colors (green/purple) in the frame.
 5. **AI confirmation** — GitHub Copilot (auto model selection) validates aurora presence.
 6. **Posting** — uploads to Bluesky with location metadata.
@@ -192,7 +188,7 @@ Example entry:
 
 **"No webcams configured"** — Check that `webcam_locations.json` exists and has direct image URLs.
 
-**"Image download failed"** — A camera may be offline, in daylight, or under maintenance. The bot skips it and tries the next camera. Check the [BACC 6 ALOMAR page](https://kho.unis.no/data/BACC_ALOMAR.html) or the [TGO Camera 2 page](https://fox.phys.uit.no/ASC/ASC02.html).
+**"Image download failed"** — A camera may be offline, in daylight, or under maintenance. The bot skips it and tries the next camera. Check the [BACC 6 ALOMAR page](https://kho.unis.no/data/BACC_ALOMAR.html).
 
 **"AI rate limit"** — Temporary; the bot skips AI checks until the quota resets.
 
@@ -207,7 +203,6 @@ Example entry:
 ## 📚 References
 
 - [BACC 6 Andøya Space (ALOMAR)](https://kho.unis.no/data/BACC_ALOMAR.html) — all-sky camera feed used as the primary source (ZWO ASI174MC, F/1.4 fisheye, 185° circular FOV, updated every 5 minutes).
-- [TGO All-sky Camera 2 @ ALOMAR](https://fox.phys.uit.no/ASC/ASC02.html) — UiT Tromsø Geophysical Observatory all-sky camera (backup).
 - [BACC #5 – Color All Sky Camera in Skibotn](https://fox.phys.uit.no/ASC/BACC.html) — BACC network reference page (UiT/UiO/UNIS/FMI).
 - [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html) — local temperature, wind, humidity and pressure.
 - [YR.no aurora forecast](https://www.yr.no/) — Kp/aurora forecast; Andenes location ID `1-299319`.
@@ -224,7 +219,7 @@ MIT License — feel free to use this template and configure it for your locatio
 
 - Aurora forecast data: [YR.no](https://www.yr.no/)
 - Sun times: [sunrise-sunset.org](https://sunrise-sunset.org/)
-- All-sky cameras: BACC 6 ALOMAR ([kho.unis.no](https://kho.unis.no/data/BACC_ALOMAR.html)) and TGO Camera 2 ([fox.phys.uit.no](https://fox.phys.uit.no/ASC/ASC02.html)), operated by UiT/TGO with the BACC network (UiT, UiO, UNIS, FMI).
+- All-sky cameras: BACC 6 ALOMAR ([kho.unis.no](https://kho.unis.no/data/BACC_ALOMAR.html)), part of the BACC network (UiT, UiO, UNIS, FMI).
 - Local weather: [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html)
 - AI vision: GitHub Copilot CLI with automatic model selection
 - Social platform: [Bluesky](https://bsky.app/)
