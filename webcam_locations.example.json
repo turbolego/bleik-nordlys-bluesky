@@ -1,0 +1,28 @@
+{
+    "webcams": [
+        {
+            "place": "Lommedalen Ski Center - camera 1",
+            "urls": [
+                "https://www.yr.no/webcams/8/600/1474483787.jpg?v=2"
+            ]
+        },
+        {
+            "place": "Lommedalen Ski Center - camera 2",
+            "urls": [
+                "https://www.yr.no/webcams/8/600/1541712761.jpg?v=2"
+            ]
+        },
+        {
+            "place": "Tryvann - north-west",
+            "urls": [
+                "https://www.yr.no/webcams/1/600/tryvann/1.jpg"
+            ]
+        },
+        {
+            "place": "Sylling - north",
+            "urls": [
+                "https://www.yr.no/webcams/1/600/sylling/1.jpg"
+            ]
+        }
+    ]
+}
