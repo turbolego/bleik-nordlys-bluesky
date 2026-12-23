@@ -54,8 +54,8 @@ Edit `webcam_locations.json` to add or replace public image URLs. The repository
       "urls": ["https://kho.unis.no/upload/Alomar.jpg"]
     },
     {
-      "place": "Hestvika, Andenes",
-      "urls": ["https://www.yr.no/webcams/3/600/1800569_1"]
+      "place": "Kjølhågen, Andenes",
+      "urls": ["https://www.yr.no/webcams/3/600/1800319_1"]
     }
   ]
 }
