@@ -150,6 +150,7 @@ shuffle_state.json
 *.jpg
 *.png
 *.jpeg
+!assets/alomar.jpg
 
 # OS files
 .DS_Store

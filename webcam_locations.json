@@ -1,39 +1,39 @@
 {
     "webcams": [
         {
-            "place": "Tryvann North West",
+            "place": "ALOMAR all-sky camera (BACC 6)",
             "urls": [
-                "https://www.yr.no/webcams/1/2000/tryvann/1.jpg"
+                "https://kho.unis.no/upload/Alomar.jpg"
             ]
         },
         {
-            "place": "Tryvann North",
+            "place": "TGO All-sky Camera 2 (ALOMAR)",
             "urls": [
-                "https://www.yr.no/webcams/1/2000/tryvann/2.jpg"
+                "https://fox.phys.uit.no/ASC/Latest_ASC02.png"
             ]
         },
         {
-            "place": "Tryvann South East",
+            "place": "Kleivodden, Andenes",
             "urls": [
-                "https://www.yr.no/webcams/1/2000/tryvann/4.jpg"
+                "https://www.yr.no/webcams/3/600/1800320_1"
             ]
         },
         {
-            "place": "Tryvann South",
+            "place": "Hestvika, Andenes",
             "urls": [
-                "https://www.yr.no/webcams/1/2000/tryvann/5.jpg"
+                "https://www.yr.no/webcams/3/600/1800569_1"
             ]
         },
         {
-            "place": "Tryvann West",
+            "place": "Kjølhågen, Andenes",
             "urls": [
-                "https://www.yr.no/webcams/1/2000/tryvann/5.jpg"
+                "https://www.yr.no/webcams/3/600/1800319_1"
             ]
         },
         {
-            "place": "Sylling North",
+            "place": "Trolltinden, Andøya (west)",
             "urls": [
-                "https://www.yr.no/webcams/1/2000/sylling/1.jpg"
+                "https://www.yr.no/webcams/2/600/trolltinden.jpg"
             ]
         }
     ]

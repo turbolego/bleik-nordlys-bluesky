@@ -1,73 +1,85 @@
-# Aurora Borealis Detection Bot 🌌
+# ALOMAR Aurora Detection Bot 🌌
 
-An automated bot that monitors public webcams for aurora borealis (northern lights) and posts detections to Bluesky. Use this repository as a template and configure it for any location with public webcam images and YR.no coverage. It is preconfigured for Lommedalen.
+An automated bot that monitors public webcams for aurora borealis (northern lights) and posts detections to Bluesky. This repository is preconfigured for **ALOMAR** (Arctic Lidar Observatory for Middle Atmosphere Research) on Andøya, Norway — **69.2800° N, 16.0100° E** (69° 16.80' N, 016° 00.60' E).
 
-Example:
+The primary source is the **BACC 6 all-sky camera at ALOMAR** (ZWO ASI174MC, 185° fisheye, updated every 5 minutes). The UiT **TGO All-sky Camera 2** and the YR.no scenic cams around Andenes are configured as backups.
 
-<a href="https://bsky.app/profile/lommedalennordlys.bsky.social/post/3m6i63w5dts2b">
-<img
-    src="https://github.com/user-attachments/assets/a6e888c8-a53d-4b37-9c0d-134617d04fca"
-    alt="Bluesky post showing an aurora alert from Lommedalen Nordlys"
-    width="500">
-</a>
+<p align="center">
+  <a href="https://kho.unis.no/data/BACC_ALOMAR.html">
+    <img src="assets/alomar.jpg" alt="ALOMAR all-sky camera view over Andøya, Norway" width="500">
+  </a>
+</p>
 
-## 🚀 Quick Start for Your Location
+*ALOMAR all-sky camera (BACC 6), Andøya. [Source page](https://kho.unis.no/data/BACC_ALOMAR.html) · [Image](https://kho.unis.no/upload/Alomar.jpg)*
 
-### 1. Create Your Repository
+## Why ALOMAR?
 
-Click **Use this template** to create your own repository. The template is ready to run for Lommedalen; for another location, update the two configuration files below.
+- **Location:** ALOMAR sits at 69.2800° N, 16.0100° E on Andøya, inside the auroral oval. At this geomagnetic latitude (around 67° N), Kp 1 is usually enough to see aurora.
+- **Polar night:** The sun does not rise from late November to mid-January. The bot uses astronomical twilight from `sun_schedule.json`, so it still runs through the dark hours.
+- **All-sky cameras:** The BACC 6 camera (ZWO ASI174MC, F/1.4, 185° circular FOV) and the TGO All-sky Camera 2 look straight up, so they catch aurora overhead. The YR.no cams add scenic views of Andenes and Trolltinden.
+- **Weather context:** The [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html) provides local temperature, wind, humidity and pressure — useful context, though not a cloud-cover feed.
 
-### 2. Configure Your Location
+## 🚀 Quick Start
+
+### 1. Create your repository
+
+Click **Use this template** (or clone this repository) to create your own. The template is ready to run for ALOMAR; for another location, update the configuration files below.
+
+### 2. Configure your location
 
 Edit the `location` values in `config.json`:
 
 ```json
 {
   "location": {
-    "name": "Lommedalen",
-    "latitude": 59.95,
-    "longitude": 10.466667,
-    "yr_location_id": "1-72662"
+    "name": "ALOMAR",
+    "latitude": 69.28,
+    "longitude": 16.01,
+    "yr_location_id": "1-299319"
   }
 }
 ```
 
-Keep the other settings in the file unless you want to tune the bot. To find the YR.no location ID, open the location's page and copy the ID after `/andre-varsler/` in its URL. Lommedalen's ID is `1-72662`.
+Keep the other settings unless you want to tune the bot. The YR.no location ID `1-299319` is Andenes, Nordland — the nearest YR.no location to ALOMAR. To find an ID for another place, open its YR.no page and copy the numeric ID from the location/API URL.
 
-### 3. Configure Webcams
+### 3. Configure webcams
 
-Edit `webcam_locations.json` to add or replace public webcam image URLs. For example, the Lommedalen YR page lists these nearby Tryvann and Sylling cameras:
+Edit `webcam_locations.json` to add or replace public image URLs. The repository is configured with:
 
 ```json
 {
-    "webcams": [
-        {
-            "place": "Tryvann - north-west",
-            "urls": ["https://www.yr.no/webcams/1/600/tryvann/1.jpg"]
-        },
-        {
-            "place": "Sylling - north",
-            "urls": ["https://www.yr.no/webcams/1/600/sylling/1.jpg"]
-        }
-    ]
+  "webcams": [
+    {
+      "place": "ALOMAR all-sky camera (BACC 6)",
+      "urls": ["https://kho.unis.no/upload/Alomar.jpg"]
+    },
+    {
+      "place": "TGO All-sky Camera 2 (ALOMAR)",
+      "urls": ["https://fox.phys.uit.no/ASC/Latest_ASC02.png"]
+    },
+    {
+      "place": "Kleivodden, Andenes",
+      "urls": ["https://www.yr.no/webcams/3/600/1800320_1"]
+    }
+  ]
 }
 ```
 
-Use direct, publicly accessible image URLs (JPEG recommended), not pages that embed the image. `webcam_locations.example.json` includes the Tryvann and Sylling cameras as examples.
+Use direct, publicly accessible image files (JPEG or PNG), not pages that embed the image. The BACC 6 feed updates every 5 minutes; the TGO feed refreshes every 15 seconds when the Sun is more than 2° below the horizon; the YR.no cams refresh periodically. If a feed is unavailable or in daylight, the bot skips it and tries the next camera. `webcam_locations.example.json` contains the full list.
 
-### 4. Set Up GitHub Actions
+### 4. Set up GitHub Actions
 
 In your repository, go to **Settings → Secrets and variables → Actions** and add:
 
-- `BSKY_HANDLE`: Your Bluesky handle
-- `BSKY_PASSWORD`: A Bluesky app password (Settings → App Passwords)
-- `COPILOT_PAT`: A GitHub token with GitHub Copilot access for Copilot CLI
+- `BSKY_HANDLE`: your Bluesky handle
+- `BSKY_PASSWORD`: a Bluesky app password (Settings → App Passwords)
+- `COPILOT_PAT`: a GitHub token with GitHub Copilot access for Copilot CLI
 
 The workflows use the repository's built-in `GITHUB_TOKEN` for automated commits; no separate GitHub push token is needed.
 
 Go to the **Actions** tab and enable the workflows. The bot runs during local astronomical darkness and when YR.no's Kp forecast passes the configured threshold.
 
-### 5. Test Your Setup
+### 5. Test your setup
 
 Manually trigger **Aurora Borealis Bot** from the Actions tab with **Run workflow**. The darkness and Kp checks still apply to manual runs.
 
@@ -75,72 +87,64 @@ Manually trigger **Aurora Borealis Bot** from the Actions tab with **Run workflo
 
 ### Kp Index Settings
 
-- `min_kp_index: 2` - Very sensitive, many false positives, best for high latitudes (>65°N)
+The Kp gate is inclusive: a run starts when the YR.no Kp index is greater than or equal to `min_kp_index`.
 
-- `min_kp_index: 3` - **Recommended default**, good balance
+- `min_kp_index: 1` — **ALOMAR default**; very sensitive, best for 66–74° N. At ALOMAR, Kp 1 is usually enough.
+- `min_kp_index: 2` — moderate; good for roughly 62–66° N.
+- `min_kp_index: 3` — conservative; good for roughly 60–62° N.
+- `min_kp_index: 4+` — only strong events / lower latitudes.
 
-- `min_kp_index: 4` - Conservative, fewer detections but higher quality
-
-- `min_kp_index: 5+` - Only major aurora events
+See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/articles/4411702484754-Aurora-forecast-on-Yr) for the latitude threshold table.
 
 ### Location-Specific Tips
 
-**Norway/Northern Scandinavia**
+**ALOMAR / Andøya (69.28° N, 16.01° E)**
+- YR.no coverage is excellent; use the Andenes ID `1-299319`.
+- Use `min_kp_index: 1` (the default here). The YR threshold table puts 66–74° N at Kp 0, so 1 is a small safety margin.
+- Prefer the all-sky cameras for overhead aurora; the YR.no scenic cams are useful for horizon/context views.
+- Polar night: the sun stays below the horizon, but the bot still runs during astronomical darkness. Check the twilight times in `sun_schedule.json`.
 
-- YR.no coverage is excellent
+**Norway / Northern Scandinavia (other sites)**
+- YR.no coverage is excellent; choose the nearest location ID.
+- Use `min_kp_index: 1` for 66–74° N, `2` for roughly 62–66° N, and `3` for roughly 60–62° N.
 
-- Use `min_kp_index: 3` (default)
+**Scotland / Northern UK**
+- Check YR.no availability first.
+- Increase `min_kp_index` to 3–4 (less frequent events).
+- Best months: Sep–Mar.
 
-- Winter months (Oct-Mar) have best conditions
-
-**Scotland/Northern UK**
-
-- Check YR.no availability first
-
-- Increase `min_kp_index: 4` (less frequent events)
-
-- Best months: Sep-Mar
-
-**Canada/Alaska**
-
-- YR.no may not cover your area
-
-- Verify location ID availability before setup
+**Canada / Alaska**
+- YR.no may not cover your area.
+- Verify the location ID before setup.
+- Consider a local aurora/Kp source if YR.no is unavailable.
 
 ## 🔧 How It Works
 
 ### Detection Pipeline
 
-1. **Darkness Gate** – Checks astronomical twilight; exits if not dark
-
-1. **Kp Index Gate** – Queries YR.no aurora forecast; exits if below threshold
-
-1. **Image Download** – Fetches frames from the configured webcam URLs
-
-1. **Color Pre-filter** – Fast heuristic for aurora colors (green/purple)
-
-1. **AI Confirmation** – GitHub Copilot (Auto model selection) validates aurora presence
-
-1. **Posting** – Uploads to Bluesky with location metadata
+1. **Darkness gate** — reads the cached astronomical twilight times in `sun_schedule.json` and exits if it is not dark. At ALOMAR in mid-December, astronomical night is roughly 16:10–05:39 UTC.
+2. **Kp index gate** — queries the YR.no aurora forecast for location `1-299319` and exits if Kp is below `min_kp_index`.
+3. **Image download** — fetches frames from the configured cameras, starting with the BACC 6 ALOMAR all-sky camera, then TGO Camera 2 and the YR.no scenic cams.
+4. **Color pre-filter** — fast heuristic for aurora colors (green/purple) in the frame.
+5. **AI confirmation** — GitHub Copilot (auto model selection) validates aurora presence.
+6. **Posting** — uploads to Bluesky with location metadata.
 
 ### Resource Management
 
-- Bash scripts for speed (~10x faster than Python for checks)
-
-- Early exits save processing time when conditions unfavorable
-
-- Color pre-filter reduces AI API calls by 70-80%
-
-- Automatic schedule adjustment based on sunset/sunrise times
+- Bash checks for speed (~10x faster than Python for the Kp/darkness gates).
+- Early exits save processing time when conditions are unfavorable.
+- The color pre-filter reduces AI API calls.
+- The schedule updates automatically from the sunrise-sunset API, including polar-night twilight times.
+- Cameras are shuffled and processed in slices, with progress saved in `shuffle_state.json`.
 
 ## 🛠️ Advanced Configuration
 
 ### Environment Variables Override
 
-You can override config.json values with environment variables:
+Override `config.json` values with environment variables:
 
 ```bash
-MIN_KP=4
+MIN_KP=1
 MAX_RUNTIME_MINUTES=30
 IMAGES_PER_SESSION=50
 CONFIG_FILE=config.custom.json
@@ -148,70 +152,81 @@ CONFIG_FILE=config.custom.json
 
 ### AI Model
 
-The workflow installs GitHub Copilot CLI and uses its `auto` model selection to choose an
-eligible vision-capable model. Add a `COPILOT_PAT` Actions secret with GitHub Copilot access;
-the workflow passes it to the CLI as `GH_TOKEN`.
+The workflow installs GitHub Copilot CLI and uses its `auto` model selection to choose an eligible vision-capable model. Add a `COPILOT_PAT` Actions secret with GitHub Copilot access; the workflow passes it to the CLI as `GH_TOKEN`.
 
 ## 📊 Monitoring
 
-### KP Index Logs
+### Kp Index Logs
 
 Location: `kp_data/YYYY/MM/YYYY_MM.jsonl`
 
+Example entry:
+
 ```json
 {
-  "timestamp": "2025-11-29T05:18:57Z",
-  "location_id": "1-72662",
+  "timestamp": "2026-12-23T20:45:00Z",
+  "location_id": "1-299319",
   "yr": {
-    "kp_index": 3,
-    "aurora_value": 0,
-    "triggered": false
+    "kp_index": 2,
+    "aurora_value": 0.22,
+    "triggered": true
   }
 }
 ```
 
 ### Workflow Runs
 
-- Check Actions tab for execution history
-
-- Failures upload diagnostic logs automatically
+- Check the Actions tab for execution history.
+- Failures upload diagnostic logs automatically.
+- The `update-sun-schedule` workflow refreshes `sun_schedule.json` and the cron schedule daily at 02:00 UTC.
 
 ## 🐛 Troubleshooting
 
-**"Not dark enough"**✓ Expected during daylight - bot exits quickly to save resources
+**"Not dark enough"** — Expected during daylight or twilight; the bot exits to save resources. At ALOMAR, the summer night is short or absent (the sun may not reach astronomical darkness), so runs may be rare then.
 
-**"Kp below threshold"**✓ Aurora activity too low - adjust `min_kp_index` lower if needed
+**"Polar night / sun never rises"** — Expected from late November to mid-January. The bot still uses astronomical twilight, not sunrise/sunset, so it can run through the dark hours. Check `sun_schedule.json` for the current twilight window.
 
-**"YR.no location not found"**✗ Invalid `yr_location_id` - verify the ID in the YR.no location URL
+**"Kp below threshold"** — Aurora activity is too low. At ALOMAR, try `min_kp_index: 1` (already the default). If the YR.no feed is stale, check the [YR.no aurora page](https://www.yr.no/) for Andenes.
 
-**"No webcams configured"**✗ Check `webcam_locations.json` exists and has valid URLs
+**"YR.no location not found"** — Invalid `yr_location_id`. ALOMAR uses `1-299319` (Andenes); verify the ID in the YR.no location/API URL.
 
-**"AI rate limit"**✓ Temporary - bot will skip AI checks until quota resets
+**"No webcams configured"** — Check that `webcam_locations.json` exists and has direct image URLs.
+
+**"Image download failed"** — A camera may be offline, in daylight, or under maintenance. The bot skips it and tries the next camera. Check the [BACC 6 ALOMAR page](https://kho.unis.no/data/BACC_ALOMAR.html) or the [TGO Camera 2 page](https://fox.phys.uit.no/ASC/ASC02.html).
+
+**"AI rate limit"** — Temporary; the bot skips AI checks until the quota resets.
 
 ## 🔒 Privacy & Ethics
 
-- Only processes public webcam feeds
+- Only processes public webcam feeds.
+- No personal data is collected or stored.
+- Images are deleted immediately after processing.
+- Respects API rate limits and terms of service.
+- Posts are clearly attributed to the bot account.
 
-- No personal data collected or stored
+## 📚 References
 
-- Images deleted immediately after processing
+- [BACC 6 Andøya Space (ALOMAR)](https://kho.unis.no/data/BACC_ALOMAR.html) — all-sky camera feed used as the primary source (ZWO ASI174MC, F/1.4 fisheye, 185° circular FOV, updated every 5 minutes).
+- [TGO All-sky Camera 2 @ ALOMAR](https://fox.phys.uit.no/ASC/ASC02.html) — UiT Tromsø Geophysical Observatory all-sky camera (backup).
+- [BACC #5 – Color All Sky Camera in Skibotn](https://fox.phys.uit.no/ASC/BACC.html) — BACC network reference page (UiT/UiO/UNIS/FMI).
+- [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html) — local temperature, wind, humidity and pressure.
+- [YR.no aurora forecast](https://www.yr.no/) — Kp/aurora forecast; Andenes location ID `1-299319`.
+- [sunrise-sunset.org](https://sunrise-sunset.org/) — astronomical twilight times used by the darkness gate.
+- [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/articles/4411702484754-Aurora-forecast-on-Yr) — latitude/Kp threshold table.
 
-- Respects API rate limits and terms of service
-
-- Posts are clearly attributed to bot account
+Hero image: BACC 6 ALOMAR camera frame from [kho.unis.no](https://kho.unis.no/upload/Alomar.jpg), retrieved 2026-12-23.
 
 ## 📜 License
 
-MIT License - Feel free to use this template and configure it for your location!
+MIT License — feel free to use this template and configure it for your location!
 
 ## 🙏 Credits
 
 - Aurora forecast data: [YR.no](https://www.yr.no/)
-
 - Sun times: [sunrise-sunset.org](https://sunrise-sunset.org/)
-
+- All-sky cameras: BACC 6 ALOMAR ([kho.unis.no](https://kho.unis.no/data/BACC_ALOMAR.html)) and TGO Camera 2 ([fox.phys.uit.no](https://fox.phys.uit.no/ASC/ASC02.html)), operated by UiT/TGO with the BACC network (UiT, UiO, UNIS, FMI).
+- Local weather: [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html)
 - AI vision: GitHub Copilot CLI with automatic model selection
-
 - Social platform: [Bluesky](https://bsky.app/)
 
 ---

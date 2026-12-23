@@ -1,7 +1,7 @@
 [tool.poetry]
 name = "aurora-bluesky-bot"
 version = "1.0.0"
-description = "A Bluesky bot that monitors public webcams for aurora borealis (northern lights)."
+description = "A Bluesky bot that monitors public webcams for aurora borealis (ALOMAR, Andøya)."
 authors = ["Turbolego <turbolego@gmail.com>"]
 license = "MIT"
 readme = "README.md"

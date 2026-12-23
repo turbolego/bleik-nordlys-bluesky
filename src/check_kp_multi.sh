@@ -68,12 +68,12 @@ if [[ -n "$YR_RESP" ]]; then
   YR_KP_INDEX=$(echo "$YR_DATA" | jq -r '.kp // 0')
   YR_AURORA_MAX=$(echo "$YR_DATA" | jq -r '.aurora // 0')
   
-  printf "  📊 YR.no: kpIndex=%.0f auroraValue=%.2f (current interval) threshold(>)=%.2f\n" "$YR_KP_INDEX" "$YR_AURORA_MAX" "$MIN_KP"
+  printf "  📊 YR.no: kpIndex=%.0f auroraValue=%.2f (current interval) threshold(>=)=%.2f\n" "$YR_KP_INDEX" "$YR_AURORA_MAX" "$MIN_KP"
   
-  YR_MEETS=$(echo "$YR_KP_INDEX > $MIN_KP" | bc -l || echo 0)
+  YR_MEETS=$(echo "$YR_KP_INDEX >= $MIN_KP" | bc -l || echo 0)
   if [[ "$YR_MEETS" == "1" ]]; then
     YR_TRIGGERED=true
-    echo "  ✅ YR.no indicates aurora potential (kpIndex $YR_KP_INDEX > $MIN_KP)"
+    echo "  ✅ YR.no indicates aurora potential (kpIndex $YR_KP_INDEX >= $MIN_KP)"
   else
     echo "  ❌ YR.no below threshold (kpIndex $YR_KP_INDEX <= $MIN_KP)"
   fi
@@ -108,7 +108,7 @@ echo "💾 Saved YR.no log -> $FILE"
 # ===== Final Decision =====
 echo ""
 if [[ "$YR_TRIGGERED" == "true" ]]; then
-  echo "✅ Aurora conditions favorable (YR.no kpIndex: $YR_KP_INDEX > $MIN_KP)"
+  echo "✅ Aurora conditions favorable (YR.no kpIndex: $YR_KP_INDEX >= $MIN_KP)"
   echo "VALIDATED_KP=$YR_KP_INDEX"
   exit 0
 else

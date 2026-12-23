@@ -1,30 +1,31 @@
 {
-  "updated_at": "2026-12-23T08:00:03.314962Z",
+  "updated_at": "2026-12-23T20:53:32.095041Z",
   "location": {
-    "name": "Lommedalen",
-    "latitude": 59.95,
-    "longitude": 10.466667,
-    "yr_location_id": "1-72662"
+    "name": "ALOMAR",
+    "latitude": 69.28,
+    "longitude": 16.01,
+    "yr_location_id": "1-299319"
   },
   "sun_times": {
-    "sunrise": "2026-12-23T08:20:14+00:00",
-    "sunset": "2026-12-23T14:14:07+00:00",
-    "solar_noon": "2026-12-23T11:17:10+00:00",
-    "day_length": 21233,
-    "civil_twilight_begin": "2026-12-23T07:22:53+00:00",
-    "civil_twilight_end": "2026-12-23T15:11:27+00:00",
-    "nautical_twilight_begin": "2026-12-23T06:26:09+00:00",
-    "nautical_twilight_end": "2026-12-23T16:08:12+00:00",
-    "astronomical_twilight_begin": "2026-12-23T05:34:42+00:00",
-    "astronomical_twilight_end": "2026-12-23T16:59:39+00:00"
+    "sunrise": null,
+    "sunset": null,
+    "solar_noon": "2026-12-23T10:54:59+00:00",
+    "day_length": 0,
+    "civil_twilight_begin": "2026-12-23T08:36:43+00:00",
+    "civil_twilight_end": "2026-12-23T13:13:16+00:00",
+    "nautical_twilight_begin": "2026-12-23T06:56:19+00:00",
+    "nautical_twilight_end": "2026-12-23T14:53:40+00:00",
+    "astronomical_twilight_begin": "2026-12-23T05:39:38+00:00",
+    "astronomical_twilight_end": "2026-12-23T16:10:21+00:00",
+    "polar_night": true
   },
   "dark_hours": {
-    "start_hour": 17,
+    "start_hour": 16,
     "end_hour": 5,
     "spans_midnight": true
   },
   "cron_schedules": [
-    "*/15 17-23 * * *",
+    "*/15 16-23 * * *",
     "*/15 0-5 * * *"
   ]
 }

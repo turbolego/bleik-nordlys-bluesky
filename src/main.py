@@ -4,6 +4,8 @@ Configurable Aurora Borealis Detection Bot for Bluesky
 Monitors webcams for northern lights and posts to Bluesky when detected.
 """
 
+import base64
+import io
 import json
 import logging
 import os
@@ -108,6 +110,36 @@ def get_validated_kp() -> Optional[float]:
         import traceback
         logging.error(traceback.format_exc())
         return None
+
+
+def fetch_current_kp() -> Optional[float]:
+    """Fetch the latest Kp index from NOAA as a fallback when YR.no is unavailable."""
+    endpoints = [
+        "https://services.swpc.noaa.gov/json/planetary/kp_index.json",
+        "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+    ]
+    for url in endpoints:
+        try:
+            response = requests.get(url, timeout=15, headers={"User-Agent": "AuroraBot/1.0"})
+            response.raise_for_status()
+            data = response.json()
+            values: List[float] = []
+            if isinstance(data, list):
+                for entry in data:
+                    if not isinstance(entry, dict):
+                        continue
+                    raw = entry.get("kp_index")
+                    if raw is None:
+                        continue
+                    match = re.match(r"\s*(\d+(?:\.\d+)?)", str(raw))
+                    if match:
+                        values.append(float(match.group(1)))
+            if values:
+                # NOAA lists are chronological; the last entry is the most recent.
+                return values[-1]
+        except Exception as e:
+            logging.warning(f"NOAA Kp fallback failed ({url}): {e}")
+    return None
 
 
 def load_cached_sun_times(file: Path = SUN_SCHEDULE_FILE) -> Optional[Dict[str, Any]]:
@@ -397,6 +429,22 @@ def build_post_text(location: str, kp_value: Optional[float], test: bool) -> str
             f"{base_text}\n(This is a test post; validating multi-source KP + image analysis pipeline)"
         )
     return base_text
+
+
+def get_image_data_url(image_path: Path, max_size: Tuple[int, int] = (800, 600), quality: int = 85) -> Optional[str]:
+    """Resize an image and return it as a base64 JPEG data URL for Bluesky."""
+    try:
+        with Image.open(image_path) as img:
+            img = img.convert("RGB")
+            img.thumbnail(max_size, Image.Resampling.LANCZOS)
+            buffer = io.BytesIO()
+            img.save(buffer, format="JPEG", quality=quality)
+            encoded = base64.b64encode(buffer.getvalue()).decode("ascii")
+            return f"data:image/jpeg;base64,{encoded}"
+    except Exception as e:
+        logging.error(f"Error preparing image {image_path}: {e}")
+        return None
+
 
 def post_to_bluesky(image_path: Path, location: str, kp_value: Optional[float] = None, test: bool = False) -> bool:
     """Post aurora sighting to Bluesky with location and KP index.

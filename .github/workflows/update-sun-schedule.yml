@@ -55,6 +55,13 @@ jobs:
                   if data.get("status") != "OK":
                       raise Exception(f"API returned status: {data.get('status')}")
                   results = data["results"]
+                  # Polar night: the API returns 1970 placeholders for sunrise/sunset.
+                  if str(results.get("sunrise", "")).startswith("1970") or str(results.get("sunset", "")).startswith("1970"):
+                      results["sunrise"] = None
+                      results["sunset"] = None
+                      results["polar_night"] = True
+                  else:
+                      results["polar_night"] = False
                   break
               except Exception as e:
                   last_err = e
