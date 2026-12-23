@@ -2,7 +2,7 @@
 
 An automated bot that monitors public webcams for aurora borealis (northern lights) and posts detections to Bluesky. This repository is preconfigured for **ALOMAR** (Arctic Lidar Observatory for Middle Atmosphere Research) on Andøya, Norway — **69.2800° N, 16.0100° E** (69° 16.80' N, 016° 00.60' E).
 
-The primary source is the **BACC 6 all-sky camera at ALOMAR** (ZWO ASI174MC, 185° fisheye, updated every 5 minutes). The YR.no scenic cams around Andenes are configured as backups.
+The primary source is the **BACC 6 all-sky camera at ALOMAR** (ZWO ASI174MC, 185° fisheye, updated every 5 minutes). The YR.no Trolltinden cam on Andøya is configured as a backup.
 
 <p align="center">
   <a href="https://kho.unis.no/data/BACC_ALOMAR.html">
@@ -16,7 +16,7 @@ The primary source is the **BACC 6 all-sky camera at ALOMAR** (ZWO ASI174MC, 185
 
 - **Location:** ALOMAR sits at 69.2800° N, 16.0100° E on Andøya, inside the auroral oval. At this geomagnetic latitude (around 67° N), Kp 1 is usually enough to see aurora.
 - **Polar night:** The sun does not rise from late November to mid-January. The bot uses astronomical twilight from `sun_schedule.json`, so it still runs through the dark hours.
-- **All-sky camera:** The BACC 6 camera (ZWO ASI174MC, F/1.4, 185° circular FOV) looks straight up, so it catches aurora overhead. The YR.no cams add scenic views of Andenes and Trolltinden.
+- **All-sky camera:** The BACC 6 camera (ZWO ASI174MC, F/1.4, 185° circular FOV) looks straight up, so it catches aurora overhead. The YR.no Trolltinden cam adds a scenic view of west Andøya.
 - **Weather context:** The [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html) provides local temperature, wind, humidity and pressure — useful context, though not a cloud-cover feed.
 
 ## 🚀 Quick Start
@@ -54,14 +54,14 @@ Edit `webcam_locations.json` to add or replace public image URLs. The repository
       "urls": ["https://kho.unis.no/upload/Alomar.jpg"]
     },
     {
-      "place": "Kjølhågen, Andenes",
-      "urls": ["https://www.yr.no/webcams/3/600/1800319_1"]
+      "place": "Trolltinden, Andøya (west)",
+      "urls": ["https://www.yr.no/webcams/2/600/trolltinden.jpg"]
     }
   ]
 }
 ```
 
-Use direct, publicly accessible image files (JPEG or PNG), not pages that embed the image. The BACC 6 feed updates every 5 minutes; the YR.no cams refresh periodically. If a feed is unavailable or in daylight, the bot skips it and tries the next camera. `webcam_locations.example.json` contains the full list.
+Use direct, publicly accessible image files (JPEG or PNG), not pages that embed the image. The BACC 6 feed updates every 5 minutes; the YR.no cam refreshes periodically. If a feed is unavailable or in daylight, the bot skips it and tries the next camera. `webcam_locations.example.json` contains the full list.
 
 ### 4. Set up GitHub Actions
 
@@ -97,7 +97,7 @@ See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/artic
 **ALOMAR / Andøya (69.28° N, 16.01° E)**
 - YR.no coverage is excellent; use the Andenes ID `1-299319`.
 - Use `min_kp_index: 1` (the default here). The YR threshold table puts 66–74° N at Kp 0, so 1 is a small safety margin.
-- Prefer the all-sky cameras for overhead aurora; the YR.no scenic cams are useful for horizon/context views.
+- Prefer the all-sky camera for overhead aurora; the YR.no Trolltinden cam adds a horizon/context view.
 - Polar night: the sun stays below the horizon, but the bot still runs during astronomical darkness. Check the twilight times in `sun_schedule.json`.
 
 **Norway / Northern Scandinavia (other sites)**
@@ -120,7 +120,7 @@ See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/artic
 
 1. **Darkness gate** — reads the cached astronomical twilight times in `sun_schedule.json` and exits if it is not dark. At ALOMAR in mid-December, astronomical night is roughly 16:10–05:39 UTC.
 2. **Kp index gate** — queries the YR.no aurora forecast for location `1-299319` and exits if Kp is below `min_kp_index`.
-3. **Image download** — fetches frames from the configured cameras, starting with the BACC 6 ALOMAR all-sky camera, then the YR.no scenic cams.
+3. **Image download** — fetches frames from the configured cameras, starting with the BACC 6 ALOMAR all-sky camera, then the YR.no Trolltinden cam.
 4. **Color pre-filter** — fast heuristic for aurora colors (green/purple) in the frame.
 5. **AI confirmation** — GitHub Copilot (auto model selection) validates aurora presence.
 6. **Posting** — uploads to Bluesky with location metadata.
