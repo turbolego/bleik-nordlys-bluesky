@@ -58,6 +58,7 @@ TODAY_FOLDER = Path("today")
 TODAY_FOLDER.mkdir(exist_ok=True)
 WEBCAM_LOCATIONS_FILE = Path(config.get("data", {}).get("webcam_locations_file", "webcam_locations.json"))
 SUN_SCHEDULE_FILE = Path(config.get("data", {}).get("sun_schedule_file", "sun_schedule.json"))
+NEGATIVE_EXAMPLE_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "negative_alomar.jpg"
 SHUFFLE_STATE_FILE = Path(config.get("data", {}).get("shuffle_state_file", "shuffle_state.json"))
 
 # Bluesky credentials
@@ -440,8 +441,16 @@ def check_for_aurora_colors(image_path: Path, min_green_pixels: int = 50) -> boo
         return False
 
 
-def ask_ai_if_aurora(image_path: Path, location: str) -> Optional[str]:
-    """Ask GitHub Copilot whether the image contains aurora."""
+def ask_ai_if_aurora(
+    image_path: Path,
+    location: str,
+    negative_image_path: Optional[Path] = None,
+) -> Optional[str]:
+    """Ask GitHub Copilot whether the image contains aurora.
+
+    If negative_image_path is provided, it is attached as a known negative
+    example; the model is asked to judge image 1 only.
+    """
     token = get_copilot_token()
     if not token:
         logging.error("No GitHub token configured for Copilot CLI")
@@ -450,21 +459,29 @@ def ask_ai_if_aurora(image_path: Path, location: str) -> Optional[str]:
         logging.error("GitHub Copilot CLI is not installed")
         return None
 
-    prompt = (
-        f"Does this webcam image from {location} show aurora borealis (northern lights) in the sky? "
-        "Look for green, purple, or pink glowing lights in the night sky. "
-        "Answer with only 'yes' or 'no'."
+    prompt = f"Image 1 is a webcam image from {location}. "
+    if negative_image_path is not None:
+        prompt += (
+            f"Image 2 is a known negative example: a green-lit landscape/night scene "
+            f"with no aurora borealis ({negative_image_path.name}). "
+        )
+    prompt += (
+        "Does image 1 show aurora borealis (northern lights) in the sky? "
+        "Look for a green, red, or purple arc, curtain, or rays in the night sky. "
+        "Do not count city lights, car headlights, windows, vegetation, clouds, twilight, "
+        "stars/moon, lens flare, or a camera green tint. "
+        "Answer with only 'yes' or 'no' for image 1."
     )
+
+    command = ["copilot", "--model", "auto", "-p", prompt, "--no-ask-user"]
+    command.extend(["--attachment", str(image_path)])
+    if negative_image_path is not None:
+        command.extend(["--attachment", str(negative_image_path)])
+        logging.info(f"Using negative example image: {negative_image_path}")
 
     try:
         result = subprocess.run(
-            [
-                "copilot",
-                "--model", "auto",
-                "-p", prompt,
-                "--attachment", str(image_path),
-                "--no-ask-user",
-            ],
+            command,
             capture_output=True,
             text=True,
             timeout=60,
@@ -685,6 +702,7 @@ def main():
 
     session_processed = 0
     session_aurora_colors_found = 0
+    negative_image = NEGATIVE_EXAMPLE_IMAGE if NEGATIVE_EXAMPLE_IMAGE.exists() else None
     session_posted = 0
 
     try:
@@ -709,7 +727,7 @@ def main():
             if check_for_aurora_colors(image_path):
                 session_aurora_colors_found += 1
                 logging.info("  🌟 Aurora-like colors detected — asking AI for confirmation")
-                ai_answer = ask_ai_if_aurora(image_path, location)
+                ai_answer = ask_ai_if_aurora(image_path, location, negative_image)
                 if should_post_ai_answer(ai_answer, debug_mode):
                     logging.info("  🌌 AI confirms aurora — posting to Bluesky...")
                     if post_to_bluesky(image_path, location, kp_val):
