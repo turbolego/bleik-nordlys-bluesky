@@ -71,3 +71,32 @@ def test_ask_ai_if_aurora_without_token_skips_cli(monkeypatch, tmp_path):
     )
 
     assert main.ask_ai_if_aurora(image_path, "TestLoc") is None
+
+
+@pytest.mark.parametrize(
+    ("url", "expected"),
+    [
+        ("https://kho.unis.no/upload/Alomar.jpg", True),
+        (
+            "https://images.weserv.nl/?url=https%3A%2F%2Fkho.unis.no%2Fupload%2FAlomar.jpg",
+            True,
+        ),
+        ("https://www.yr.no/webcams/2/600/trolltinden.jpg", False),
+    ],
+)
+def test_is_alomar_url(url, expected):
+    assert main.is_alomar_url(url) is expected
+
+
+def test_negative_image_only_for_alomar(monkeypatch, tmp_path):
+    negative = tmp_path / "negative.jpg"
+    negative.write_bytes(b"image")
+    monkeypatch.setattr(main, "NEGATIVE_EXAMPLE_IMAGE", negative)
+
+    alomar = "https://kho.unis.no/upload/Alomar.jpg"
+    proxy = "https://images.weserv.nl/?url=https%3A%2F%2Fkho.unis.no%2Fupload%2FAlomar.jpg"
+    trolltinden = "https://www.yr.no/webcams/2/600/trolltinden.jpg"
+
+    assert main.get_negative_image_for_url(alomar) == negative
+    assert main.get_negative_image_for_url(proxy) == negative
+    assert main.get_negative_image_for_url(trolltinden) is None
