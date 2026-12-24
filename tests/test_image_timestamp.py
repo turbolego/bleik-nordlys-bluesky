@@ -50,6 +50,18 @@ def test_read_image_timestamp_uses_ocr(monkeypatch, tmp_path):
     )
 
 
+def test_read_image_timestamp_trolltinden(monkeypatch, tmp_path):
+    image_path = tmp_path / "trolltinden.jpg"
+    image_path.write_bytes(b"image")
+    monkeypatch.setattr(main, "ocr_image_text", lambda path: TROLLTINDEN_OCR)
+
+    parsed = main.read_image_timestamp(image_path)
+    assert parsed is not None
+    assert parsed.astimezone(timezone.utc) == datetime(
+        2026, 12, 24, 10, 48, tzinfo=timezone.utc
+    )
+
+
 def test_read_image_timestamp_without_ocr_text(monkeypatch, tmp_path):
     image_path = tmp_path / "cam.jpg"
     image_path.write_bytes(b"image")
