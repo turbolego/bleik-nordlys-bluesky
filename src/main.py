@@ -14,6 +14,7 @@ import re
 import shutil
 import subprocess
 import time
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Tuple, Dict, Any, Optional
@@ -321,22 +322,79 @@ def update_shuffle_state(new_index: int, stats_update: Optional[Dict[str, int]] 
     save_shuffle_state(state)
 
 
-def download_image(url: str, dest: Path, timeout: int = 20) -> bool:
-    """Download image from url -> dest. Returns True on success."""
+def _download_once(url: str, dest: Path, timeout: int) -> Tuple[bool, str]:
+    """Try one image download. Returns (success, error_message)."""
+    tmp = dest.with_name(dest.name + ".part")
     try:
-        headers = {"User-Agent": "AuroraBot/1.0"}
+        headers = {
+            "User-Agent": "AuroraBot/1.0",
+            "Accept": "image/jpeg,image/png,image/webp,*/*",
+            "Accept-Language": "en-US,en;q=0.9",
+        }
         r = requests.get(url, headers=headers, stream=True, timeout=timeout)
         if r.status_code != 200:
-            logging.warning(f"Failed to download image (status {r.status_code}): {url}")
-            return False
-        with open(dest, "wb") as f:
+            return False, f"HTTP {r.status_code}"
+        content_type = r.headers.get("Content-Type", "")
+        if content_type and not content_type.lower().startswith("image/"):
+            return False, f"unexpected Content-Type {content_type}"
+        with open(tmp, "wb") as f:
             for chunk in r.iter_content(1024):
                 if chunk:
                     f.write(chunk)
-        return True
+        tmp.replace(dest)
+        return True, ""
     except Exception as e:
-        logging.debug(f"Download error for {url}: {e}")
-        return False
+        try:
+            tmp.unlink(missing_ok=True)
+        except Exception:
+            pass
+        return False, f"{type(e).__name__}: {e}"
+
+
+def download_image(
+    url: str,
+    dest: Path,
+    timeout: int = 20,
+    retries: int = 3,
+    use_proxy: bool = True,
+) -> bool:
+    """Download image from url -> dest with retries and a proxy fallback.
+
+    The direct camera host occasionally resets or blocks CI IPs; retrying
+    transient failures and then fetching via a public image proxy keeps the
+    primary ALOMAR feed working without changing the configured URL.
+    """
+    last_error = ""
+    for attempt in range(1, retries + 1):
+        ok, error = _download_once(url, dest, timeout)
+        if ok:
+            logging.info(f"Downloaded {url} -> {dest}")
+            return True
+        last_error = error
+        if attempt < retries:
+            delay = 2 * attempt
+            logging.warning(
+                f"Download attempt {attempt}/{retries} failed for {url}: "
+                f"{error}; retrying in {delay}s"
+            )
+            time.sleep(delay)
+        else:
+            logging.warning(
+                f"Download attempt {attempt}/{retries} failed for {url}: {error}"
+            )
+
+    if use_proxy:
+        proxy_url = "https://images.weserv.nl/?url=" + urllib.parse.quote(url, safe="")
+        logging.info(f"Direct download failed for {url}; trying image proxy: {proxy_url}")
+        ok, error = _download_once(proxy_url, dest, timeout)
+        if ok:
+            logging.warning(f"Downloaded {url} via image proxy -> {dest}")
+            return True
+        last_error = f"direct: {last_error}; proxy: {error}"
+        logging.warning(f"Image proxy also failed for {url}: {error}")
+
+    logging.error(f"Failed to download image after {retries} attempts: {url} ({last_error})")
+    return False
 
 
 def check_for_aurora_colors(image_path: Path, min_green_pixels: int = 50) -> bool:
