@@ -69,9 +69,9 @@ In your repository, go to **Settings → Secrets and variables → Actions** and
 
 - `BSKY_HANDLE`: your Bluesky handle
 - `BSKY_PASSWORD`: a Bluesky app password (Settings → App Passwords)
-- `COPILOT_PAT`: a GitHub token with GitHub Copilot access for Copilot CLI
+- `COPILOT_PAT`: a fine-grained GitHub PAT for the Copilot CLI (requirements below)
 
-The workflows use the repository's built-in `GITHUB_TOKEN` for automated commits; no separate GitHub push token is needed.
+The workflows use the repository's built-in `GITHUB_TOKEN` for automated commits; `COPILOT_PAT` is not used for Git pushes and needs its own permissions.
 
 Go to the **Actions** tab and enable the workflows. The bot runs during local astronomical darkness and when YR.no's Kp forecast passes the configured threshold.
 
@@ -150,7 +150,19 @@ CONFIG_FILE=config.custom.json
 
 ### AI Model
 
-The workflow installs GitHub Copilot CLI and uses its `auto` model selection to choose an eligible vision-capable model. Add a `COPILOT_PAT` Actions secret with GitHub Copilot access; the workflow passes it to the CLI as `GH_TOKEN`.
+The workflow installs GitHub Copilot CLI and uses its `auto` model selection to choose an eligible vision-capable model. The workflow passes `COPILOT_PAT` to the CLI as `GH_TOKEN`; the bot itself does not use it for GitHub API or Git operations.
+
+#### COPILOT_PAT requirements
+
+- Use a **fine-grained PAT** (`github_pat_`), owned by a **personal account** (not an organization). The Copilot Requests permission is only available on user-owned fine-grained PATs. Classic PATs (`ghp_`) are not supported by the Copilot CLI.
+- Add the **Copilot Requests** account permission: [fine-grained token settings](https://github.com/settings/personal-access-tokens/new) → Permissions → **Account** → Add permissions → Copilot Requests. Metadata read-only is automatic/mandatory.
+- Choose the minimum repository access. This repo is public, so **Public repositories** is enough for the image-only prompt; if you need the CLI to access the repo, use **Only select repositories** → `turbolego/bleik-nordlys-bluesky` and grant the minimum read permissions. No Contents or repository write permissions are needed for this workflow.
+- The token owner must have Copilot access (all Copilot plans; if org-provided, the org's Copilot CLI policy must be enabled).
+- Set an expiration and store the token as the `COPILOT_PAT` Actions secret.
+
+The workflow's `permissions: contents: write` applies to the built-in `GITHUB_TOKEN`, not to `COPILOT_PAT`; the PAT's permissions are configured when you create it.
+
+If the secret is missing, classic, or lacks Copilot Requests, the AI confirmation fails and the bot skips the post for aurora-like images (it logs `Could not verify with AI`), so the token is effectively required for posting.
 
 ## 📊 Monitoring
 
