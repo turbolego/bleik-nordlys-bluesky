@@ -42,6 +42,16 @@ def get_copilot_token() -> Optional[str]:
     """Return the GitHub token used to authenticate Copilot CLI."""
     return os.getenv("GH_TOKEN") or os.getenv("COPILOT_PAT")
 
+
+def is_debug_mode() -> bool:
+    """Return True when a manual debug run has set DEBUG_MODE."""
+    return os.getenv("DEBUG_MODE", "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def should_post_ai_answer(ai_answer: Optional[str], debug_mode: bool) -> bool:
+    """Post only when Copilot confirms aurora and debug mode is off."""
+    return (not debug_mode) and ai_answer == "yes"
+
 # File paths from config
 TODAY_FOLDER = Path("today")
 TODAY_FOLDER.mkdir(exist_ok=True)
@@ -413,6 +423,37 @@ def ask_ai_if_aurora(image_path: Path, location: str) -> Optional[str]:
     return normalized_answer
 
 
+def copilot_preflight() -> bool:
+    """Run a minimal Copilot CLI request to validate COPILOT_PAT without posting."""
+    token = get_copilot_token()
+    if not token:
+        logging.error("DEBUG: COPILOT_PAT/GH_TOKEN is not set; cannot test Copilot")
+        return False
+    if shutil.which("copilot") is None:
+        logging.error("DEBUG: copilot CLI is not installed")
+        return False
+    try:
+        result = subprocess.run(
+            ["copilot", "--model", "auto", "-p", "Reply with OK", "--no-ask-user"],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            env={**os.environ, "GH_TOKEN": token},
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        logging.error("DEBUG: Copilot CLI preflight timed out")
+        return False
+    except OSError as e:
+        logging.error(f"DEBUG: Could not run Copilot CLI preflight: {e}")
+        return False
+    if result.returncode == 0:
+        logging.info(f"DEBUG: Copilot CLI preflight succeeded: {result.stdout.strip()[:200]}")
+        return True
+    logging.error(f"DEBUG: Copilot CLI preflight failed (exit {result.returncode}): {result.stderr.strip()[:500]}")
+    return False
+
+
 def build_post_text(location: str, kp_value: Optional[float], test: bool) -> str:
     """Return formatted Bluesky post text with optional test disclaimer.
 
@@ -503,8 +544,11 @@ def post_to_bluesky(image_path: Path, location: str, kp_value: Optional[float] =
 def main():
     start_time = datetime.now()
     max_end_time = start_time + timedelta(minutes=MAX_RUNTIME_MINUTES)
+    debug_mode = is_debug_mode()
 
     logging.info(f"Starting Aurora Borealis Detection Bot - will run for max {MAX_RUNTIME_MINUTES} minutes")
+    if debug_mode:
+        logging.info("🔍 DEBUG MODE: Copilot checks will run and be logged, but nothing will be posted")
 
     # Darkness check using cached schedule (fast, no API call)
     sun_times = load_cached_sun_times()
@@ -512,9 +556,11 @@ def main():
         light_desc = describe_light_condition(sun_times)
         dark = is_dark(sun_times)
         logging.info(f"Light condition: {light_desc}; dark={dark}")
-        if not dark:
+        if not dark and not debug_mode:
             logging.info("☀️  It is not dark enough for aurora detection. Exiting early to conserve resources.")
             return
+        if not dark:
+            logging.warning("DEBUG MODE: not dark, but continuing to test Copilot (no posts will be made)")
     else:
         logging.warning("Could not retrieve sun times; proceeding without darkness gate.")
 
@@ -551,6 +597,11 @@ def main():
         logging.error("No webcams found; exiting")
         return
 
+    if debug_mode:
+        current_index = 0
+        stats = {"total_processed": 0, "total_posted": 0}
+        logging.info("DEBUG MODE: starting from the beginning of the shuffled camera list")
+
     logging.info(f"Resuming from position {current_index}/{len(webcams)}")
     logging.info(f"All-time stats: processed={stats.get('total_processed', 0)} posted={stats.get('total_posted', 0)}")
 
@@ -558,6 +609,10 @@ def main():
         logging.error("No GitHub token configured — Copilot AI checks will fail")
     else:
         logging.info("GitHub token present — will attempt AI verification with Copilot")
+
+    if debug_mode:
+        logging.info("🔍 DEBUG MODE: running Copilot preflight and per-image checks; no posts will be made")
+        copilot_preflight()
 
     session_processed = 0
     session_aurora_colors_found = 0
@@ -586,13 +641,18 @@ def main():
                 session_aurora_colors_found += 1
                 logging.info("  🌟 Aurora-like colors detected — asking AI for confirmation")
                 ai_answer = ask_ai_if_aurora(image_path, location)
-                if ai_answer == "yes":
+                if should_post_ai_answer(ai_answer, debug_mode):
                     logging.info("  🌌 AI confirms aurora — posting to Bluesky...")
                     if post_to_bluesky(image_path, location, kp_val):
                         session_posted += 1
                         logging.info("  ✅ Posted to Bluesky")
                 elif ai_answer == "no":
                     logging.info("  ❌ AI denies aurora (false positive)")
+                elif debug_mode:
+                    if ai_answer == "yes":
+                        logging.info("  🧪 DEBUG: Copilot confirmed aurora — not posting")
+                    else:
+                        logging.warning("  🧪 DEBUG: Copilot could not verify — not posting")
                 else:
                     logging.info("  ⚠️ Could not verify with AI (skipped/failure)")
             else:
@@ -607,12 +667,14 @@ def main():
             time.sleep(1.5)
 
         final_index = min(current_index + session_processed, len(webcams))
-        update_shuffle_state(final_index, {"total_processed": session_processed, "total_posted": session_posted})
+        if not debug_mode:
+            update_shuffle_state(final_index, {"total_processed": session_processed, "total_posted": session_posted})
 
     except KeyboardInterrupt:
         logging.info("Interrupted; saving progress")
         final_index = current_index + session_processed
-        update_shuffle_state(final_index, {"total_processed": session_processed, "total_posted": session_posted})
+        if not debug_mode:
+            update_shuffle_state(final_index, {"total_processed": session_processed, "total_posted": session_posted})
     except Exception as e:
         logging.exception(f"Unexpected error: {e}")
 

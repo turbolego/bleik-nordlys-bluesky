@@ -77,7 +77,11 @@ Go to the **Actions** tab and enable the workflows. The bot runs during local as
 
 ### 5. Test your setup
 
-Manually trigger **Aurora Borealis Bot** from the Actions tab with **Run workflow**. The darkness and Kp checks still apply to manual runs.
+Manually trigger **Aurora Borealis Bot** from the Actions tab with **Run workflow**. Normal manual runs still require the darkness and Kp checks.
+
+#### Debug mode (manual runs)
+
+In the **Run workflow** form, enable **debug_mode**. For manual runs this bypasses the darkness/Kp gates, runs the Copilot preflight and per-image checks, logs whether Copilot confirms or denies aurora, and does not post to Bluesky. Use it to validate `COPILOT_PAT` safely. Scheduled runs are unaffected and still post when the checks pass.
 
 ## 📋 Configuration Reference
 
