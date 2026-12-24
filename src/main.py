@@ -16,6 +16,7 @@ import subprocess
 import time
 import urllib.parse
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import List, Tuple, Dict, Any, Optional
 
@@ -69,6 +70,10 @@ BSKY_PASSWORD = os.getenv("BSKY_PASSWORD")
 MAX_RUNTIME_MINUTES = int(os.getenv("MAX_RUNTIME_MINUTES") or config.get("aurora", {}).get("max_runtime_minutes", 20))
 IMAGES_PER_SESSION = int(os.getenv("IMAGES_PER_SESSION") or config.get("aurora", {}).get("images_per_session", 30))
 MIN_KP_INDEX = float(os.getenv("MIN_KP") or config.get("aurora", {}).get("min_kp_index", 3))  # Minimum planetary Kp index required to proceed
+_image_max_age_env = os.getenv("MAX_IMAGE_AGE_MINUTES")
+IMAGE_MAX_AGE_MINUTES = int(_image_max_age_env) if _image_max_age_env else int(
+    config.get("aurora", {}).get("image_max_age_minutes", 15)
+)
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -398,6 +403,124 @@ def download_image(
     return False
 
 
+_OCR_ENGINE = None
+
+
+def get_ocr_engine():
+    global _OCR_ENGINE
+    if _OCR_ENGINE is None:
+        try:
+            from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-not-found]
+
+            _OCR_ENGINE = RapidOCR()
+            logging.info("OCR engine ready")
+        except Exception as e:
+            logging.error(f"Could not initialize OCR engine: {e}")
+            return None
+    return _OCR_ENGINE
+
+
+def ocr_image_text(image_path: Path) -> Optional[str]:
+    engine = get_ocr_engine()
+    if engine is None:
+        return None
+    try:
+        result, _ = engine(str(image_path))
+    except Exception as e:
+        logging.warning(f"OCR failed for {image_path}: {e}")
+        return None
+    if result is None:
+        return None
+    if hasattr(result, "predictions"):
+        result = result.predictions
+    texts = [item[1] for item in result if len(item) >= 2]
+    return " ".join(texts) if texts else None
+
+
+def parse_burnt_in_timestamp(ocr_text: str) -> Optional[datetime]:
+    """Parse a camera timestamp from OCR text.
+
+    Supports ALOMAR's ``DD.MM.YY HH:MM:SS UTC`` and Trolltinden's
+    ``YYYY-MM-DD hh:mm`` local format, with optional UT/UTC/CET/CEST/kl.
+    """
+    if not ocr_text:
+        return None
+
+    date_match = re.search(
+        r"(?<!\d)(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})(?!\d)",
+        ocr_text,
+    )
+    if date_match:
+        year, month, day = map(int, date_match.groups())
+    else:
+        date_match = re.search(
+            r"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{2})(?!\d)",
+            ocr_text,
+        )
+        if not date_match:
+            return None
+        day, month, yy = map(int, date_match.groups())
+        year = 2000 + yy
+
+    time_pattern = (
+        r"(?:(kl|CET|CEST|UT|UTC)\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?\s*"
+        r"(UT|UTC|CET|CEST|kl)?(?!\d)"
+    )
+    time_match = re.search(time_pattern, ocr_text[date_match.end():], re.IGNORECASE)
+    if not time_match:
+        time_match = re.search(time_pattern, ocr_text, re.IGNORECASE)
+    if not time_match:
+        return None
+
+    hour = int(time_match.group(2))
+    minute = int(time_match.group(3))
+    second = int(time_match.group(4) or 0)
+    zone = (time_match.group(1) or time_match.group(5) or "").upper()
+    if zone in ("UT", "UTC"):
+        tz = timezone.utc
+    elif zone in ("CET", "CEST", "KL"):
+        tz = ZoneInfo("Europe/Oslo")
+    else:
+        tz = timezone.utc
+
+    try:
+        return datetime(year, month, day, hour, minute, second, tzinfo=tz)
+    except ValueError:
+        return None
+
+
+def read_image_timestamp(image_path: Path) -> Optional[datetime]:
+    """Read and parse the timestamp burned into an image via OCR."""
+    ocr_text = ocr_image_text(image_path)
+    if not ocr_text:
+        logging.warning(
+            f"  ⚠️ No OCR text found in {image_path.name}; cannot read burnt-in timestamp"
+        )
+        return None
+    timestamp = parse_burnt_in_timestamp(ocr_text)
+    if timestamp is None:
+        logging.warning(f"  ⚠️ Could not parse timestamp from OCR: {ocr_text!r}")
+        return None
+    logging.info(f"  🔤 OCR timestamp: {ocr_text!r} -> {timestamp.isoformat()}")
+    return timestamp
+
+
+def image_age_minutes(timestamp: datetime, now: Optional[datetime] = None) -> float:
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    return (now - timestamp).total_seconds() / 60
+
+
+def is_image_fresh(
+    timestamp: datetime,
+    max_age_minutes: float,
+    now: Optional[datetime] = None,
+) -> bool:
+    return image_age_minutes(timestamp, now) < max_age_minutes
+
+
 def check_for_aurora_colors(image_path: Path, min_green_pixels: int = 50) -> bool:
     """
     Quick pre-check for aurora-like colors (green/purple in dark sky).
@@ -712,6 +835,43 @@ def main():
                 continue
 
             session_processed += 1
+
+            image_timestamp = read_image_timestamp(image_path)
+            if image_timestamp is None:
+                logging.warning("  ⚠️ Skipping image: no readable burnt-in timestamp")
+                try:
+                    image_path.unlink()
+                except Exception:
+                    pass
+                continue
+
+            age_minutes = image_age_minutes(image_timestamp)
+            if age_minutes < -5:
+                logging.warning(
+                    f"  ⚠️ Skipping image with future timestamp: "
+                    f"{image_timestamp.isoformat()} ({age_minutes:.1f} min)"
+                )
+                try:
+                    image_path.unlink()
+                except Exception:
+                    pass
+                continue
+
+            if age_minutes >= IMAGE_MAX_AGE_MINUTES:
+                logging.warning(
+                    f"  ⏰ Skipping stale image: timestamp {image_timestamp.isoformat()} "
+                    f"is {age_minutes:.1f} min old (max {IMAGE_MAX_AGE_MINUTES})"
+                )
+                try:
+                    image_path.unlink()
+                except Exception:
+                    pass
+                continue
+
+            logging.info(
+                f"  🕒 Image fresh: timestamp {image_timestamp.isoformat()} "
+                f"({age_minutes:.1f} min old; max {IMAGE_MAX_AGE_MINUTES})"
+            )
 
             if check_for_aurora_colors(image_path):
                 session_aurora_colors_found += 1
