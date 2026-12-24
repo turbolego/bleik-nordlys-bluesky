@@ -60,6 +60,28 @@ TODAY_FOLDER.mkdir(exist_ok=True)
 WEBCAM_LOCATIONS_FILE = Path(config.get("data", {}).get("webcam_locations_file", "webcam_locations.json"))
 SUN_SCHEDULE_FILE = Path(config.get("data", {}).get("sun_schedule_file", "sun_schedule.json"))
 NEGATIVE_EXAMPLE_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "negative_alomar.jpg"
+ALOMAR_IMAGE_URL = "https://kho.unis.no/upload/Alomar.jpg"
+
+
+def is_alomar_url(url: str) -> bool:
+    """True for ALOMAR frames, including the weserv proxy used for downloads."""
+    if not url:
+        return False
+    parsed = urllib.parse.urlparse(url)
+    if parsed.netloc == "images.weserv.nl":
+        target = urllib.parse.parse_qs(parsed.query).get("url", [""])[0]
+        return is_alomar_url(target)
+    normalized = url.split("?", 1)[0].rstrip("/")
+    return normalized == ALOMAR_IMAGE_URL.rstrip("/")
+
+
+def get_negative_image_for_url(url: str) -> Optional[Path]:
+    """Return the ALOMAR negative example only for ALOMAR frames."""
+    if not is_alomar_url(url):
+        return None
+    return NEGATIVE_EXAMPLE_IMAGE if NEGATIVE_EXAMPLE_IMAGE.exists() else None
+
+
 SHUFFLE_STATE_FILE = Path(config.get("data", {}).get("shuffle_state_file", "shuffle_state.json"))
 
 # Bluesky credentials
@@ -825,7 +847,6 @@ def main():
 
     session_processed = 0
     session_aurora_colors_found = 0
-    negative_image = NEGATIVE_EXAMPLE_IMAGE if NEGATIVE_EXAMPLE_IMAGE.exists() else None
     session_posted = 0
 
     try:
@@ -887,6 +908,7 @@ def main():
             if check_for_aurora_colors(image_path):
                 session_aurora_colors_found += 1
                 logging.info("  🌟 Aurora-like colors detected — asking AI for confirmation")
+                negative_image = get_negative_image_for_url(url)
                 ai_answer = ask_ai_if_aurora(image_path, location, negative_image)
                 if should_post_ai_answer(ai_answer, debug_mode):
                     logging.info("  🌌 AI confirms aurora — posting to Bluesky...")

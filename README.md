@@ -175,7 +175,7 @@ CONFIG_FILE=config.custom.json
 
 The workflow installs GitHub Copilot CLI and uses its `auto` model selection to choose an eligible vision-capable model. The workflow passes `COPILOT_PAT` to the CLI as `GH_TOKEN`; the bot itself does not use it for GitHub API or Git operations.
 
-The AI prompt includes a known negative example (`assets/negative_alomar.jpg`, a green-lit landscape/no-aurora frame) as a second image. The model is asked to judge image 1 only and to reject city lights, headlights, windows, vegetation, clouds, twilight, stars/moon, lens flare, and camera green tint.
+For ALOMAR frames only, the AI prompt includes a known negative example (`assets/negative_alomar.jpg`, a green-lit landscape/no-aurora frame) as a second image; Trolltinden frames are judged without it. The model is asked to judge image 1 only and to reject city lights, headlights, windows, vegetation, clouds, twilight, stars/moon, lens flare, and camera green tint.
 
 #### COPILOT_PAT requirements
 
