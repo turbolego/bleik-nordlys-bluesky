@@ -16,6 +16,7 @@ import subprocess
 import time
 import urllib.parse
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 from typing import List, Tuple, Dict, Any, Optional
 
@@ -58,6 +59,7 @@ TODAY_FOLDER = Path("today")
 TODAY_FOLDER.mkdir(exist_ok=True)
 WEBCAM_LOCATIONS_FILE = Path(config.get("data", {}).get("webcam_locations_file", "webcam_locations.json"))
 SUN_SCHEDULE_FILE = Path(config.get("data", {}).get("sun_schedule_file", "sun_schedule.json"))
+NEGATIVE_EXAMPLE_IMAGE = Path(__file__).resolve().parent.parent / "assets" / "negative_alomar.jpg"
 SHUFFLE_STATE_FILE = Path(config.get("data", {}).get("shuffle_state_file", "shuffle_state.json"))
 
 # Bluesky credentials
@@ -68,6 +70,10 @@ BSKY_PASSWORD = os.getenv("BSKY_PASSWORD")
 MAX_RUNTIME_MINUTES = int(os.getenv("MAX_RUNTIME_MINUTES") or config.get("aurora", {}).get("max_runtime_minutes", 20))
 IMAGES_PER_SESSION = int(os.getenv("IMAGES_PER_SESSION") or config.get("aurora", {}).get("images_per_session", 30))
 MIN_KP_INDEX = float(os.getenv("MIN_KP") or config.get("aurora", {}).get("min_kp_index", 3))  # Minimum planetary Kp index required to proceed
+_image_max_age_env = os.getenv("MAX_IMAGE_AGE_MINUTES")
+IMAGE_MAX_AGE_MINUTES = int(_image_max_age_env) if _image_max_age_env else int(
+    config.get("aurora", {}).get("image_max_age_minutes", 15)
+)
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 
@@ -397,6 +403,124 @@ def download_image(
     return False
 
 
+_OCR_ENGINE = None
+
+
+def get_ocr_engine():
+    global _OCR_ENGINE
+    if _OCR_ENGINE is None:
+        try:
+            from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-not-found]
+
+            _OCR_ENGINE = RapidOCR()
+            logging.info("OCR engine ready")
+        except Exception as e:
+            logging.error(f"Could not initialize OCR engine: {e}")
+            return None
+    return _OCR_ENGINE
+
+
+def ocr_image_text(image_path: Path) -> Optional[str]:
+    engine = get_ocr_engine()
+    if engine is None:
+        return None
+    try:
+        result, _ = engine(str(image_path))
+    except Exception as e:
+        logging.warning(f"OCR failed for {image_path}: {e}")
+        return None
+    if result is None:
+        return None
+    if hasattr(result, "predictions"):
+        result = result.predictions
+    texts = [item[1] for item in result if len(item) >= 2]
+    return " ".join(texts) if texts else None
+
+
+def parse_burnt_in_timestamp(ocr_text: str) -> Optional[datetime]:
+    """Parse a camera timestamp from OCR text.
+
+    Supports ALOMAR's ``DD.MM.YY HH:MM:SS UTC`` and Trolltinden's
+    ``YYYY-MM-DD hh:mm`` local format, with optional UT/UTC/CET/CEST/kl.
+    """
+    if not ocr_text:
+        return None
+
+    date_match = re.search(
+        r"(?<!\d)(\d{4})[.\-/](\d{1,2})[.\-/](\d{1,2})(?!\d)",
+        ocr_text,
+    )
+    if date_match:
+        year, month, day = map(int, date_match.groups())
+    else:
+        date_match = re.search(
+            r"(?<!\d)(\d{1,2})\.(\d{1,2})\.(\d{2})(?!\d)",
+            ocr_text,
+        )
+        if not date_match:
+            return None
+        day, month, yy = map(int, date_match.groups())
+        year = 2000 + yy
+
+    time_pattern = (
+        r"(?:(kl|CET|CEST|UT|UTC)\s*)?(\d{1,2}):(\d{2})(?::(\d{2}))?\s*"
+        r"(UT|UTC|CET|CEST|kl)?(?!\d)"
+    )
+    time_match = re.search(time_pattern, ocr_text[date_match.end():], re.IGNORECASE)
+    if not time_match:
+        time_match = re.search(time_pattern, ocr_text, re.IGNORECASE)
+    if not time_match:
+        return None
+
+    hour = int(time_match.group(2))
+    minute = int(time_match.group(3))
+    second = int(time_match.group(4) or 0)
+    zone = (time_match.group(1) or time_match.group(5) or "").upper()
+    if zone in ("UT", "UTC"):
+        tz = timezone.utc
+    elif zone in ("CET", "CEST", "KL"):
+        tz = ZoneInfo("Europe/Oslo")
+    else:
+        tz = timezone.utc
+
+    try:
+        return datetime(year, month, day, hour, minute, second, tzinfo=tz)
+    except ValueError:
+        return None
+
+
+def read_image_timestamp(image_path: Path) -> Optional[datetime]:
+    """Read and parse the timestamp burned into an image via OCR."""
+    ocr_text = ocr_image_text(image_path)
+    if not ocr_text:
+        logging.warning(
+            f"  ⚠️ No OCR text found in {image_path.name}; cannot read burnt-in timestamp"
+        )
+        return None
+    timestamp = parse_burnt_in_timestamp(ocr_text)
+    if timestamp is None:
+        logging.warning(f"  ⚠️ Could not parse timestamp from OCR: {ocr_text!r}")
+        return None
+    logging.info(f"  🔤 OCR timestamp: {ocr_text!r} -> {timestamp.isoformat()}")
+    return timestamp
+
+
+def image_age_minutes(timestamp: datetime, now: Optional[datetime] = None) -> float:
+    if now is None:
+        now = datetime.now(timezone.utc)
+    if timestamp.tzinfo is None:
+        timestamp = timestamp.replace(tzinfo=timezone.utc)
+    return (now - timestamp).total_seconds() / 60
+
+
+def is_image_fresh(
+    timestamp: datetime,
+    max_age_minutes: float,
+    now: Optional[datetime] = None,
+) -> bool:
+    return image_age_minutes(timestamp, now) < max_age_minutes
+
+
 def check_for_aurora_colors(image_path: Path, min_green_pixels: int = 50) -> bool:
     """
     Quick pre-check for aurora-like colors (green/purple in dark sky).
@@ -429,8 +553,16 @@ def check_for_aurora_colors(image_path: Path, min_green_pixels: int = 50) -> boo
         return False
 
 
-def ask_ai_if_aurora(image_path: Path, location: str) -> Optional[str]:
-    """Ask GitHub Copilot whether the image contains aurora."""
+def ask_ai_if_aurora(
+    image_path: Path,
+    location: str,
+    negative_image_path: Optional[Path] = None,
+) -> Optional[str]:
+    """Ask GitHub Copilot whether the image contains aurora.
+
+    If negative_image_path is provided, it is attached as a known negative
+    example; the model is asked to judge image 1 only.
+    """
     token = get_copilot_token()
     if not token:
         logging.error("No GitHub token configured for Copilot CLI")
@@ -439,21 +571,29 @@ def ask_ai_if_aurora(image_path: Path, location: str) -> Optional[str]:
         logging.error("GitHub Copilot CLI is not installed")
         return None
 
-    prompt = (
-        f"Does this webcam image from {location} show aurora borealis (northern lights) in the sky? "
-        "Look for green, purple, or pink glowing lights in the night sky. "
-        "Answer with only 'yes' or 'no'."
+    prompt = f"Image 1 is a webcam image from {location}. "
+    if negative_image_path is not None:
+        prompt += (
+            f"Image 2 is a known negative example: a green-lit landscape/night scene "
+            f"with no aurora borealis ({negative_image_path.name}). "
+        )
+    prompt += (
+        "Does image 1 show aurora borealis (northern lights) in the sky? "
+        "Look for a green, red, or purple arc, curtain, or rays in the night sky. "
+        "Do not count city lights, car headlights, windows, vegetation, clouds, twilight, "
+        "stars/moon, lens flare, or a camera green tint. "
+        "Answer with only 'yes' or 'no' for image 1."
     )
+
+    command = ["copilot", "--model", "auto", "-p", prompt, "--no-ask-user"]
+    command.extend(["--attachment", str(image_path)])
+    if negative_image_path is not None:
+        command.extend(["--attachment", str(negative_image_path)])
+        logging.info(f"Using negative example image: {negative_image_path}")
 
     try:
         result = subprocess.run(
-            [
-                "copilot",
-                "--model", "auto",
-                "-p", prompt,
-                "--attachment", str(image_path),
-                "--no-ask-user",
-            ],
+            command,
             capture_output=True,
             text=True,
             timeout=60,
@@ -674,6 +814,7 @@ def main():
 
     session_processed = 0
     session_aurora_colors_found = 0
+    negative_image = NEGATIVE_EXAMPLE_IMAGE if NEGATIVE_EXAMPLE_IMAGE.exists() else None
     session_posted = 0
 
     try:
@@ -695,10 +836,47 @@ def main():
 
             session_processed += 1
 
+            image_timestamp = read_image_timestamp(image_path)
+            if image_timestamp is None:
+                logging.warning("  ⚠️ Skipping image: no readable burnt-in timestamp")
+                try:
+                    image_path.unlink()
+                except Exception:
+                    pass
+                continue
+
+            age_minutes = image_age_minutes(image_timestamp)
+            if age_minutes < -5:
+                logging.warning(
+                    f"  ⚠️ Skipping image with future timestamp: "
+                    f"{image_timestamp.isoformat()} ({age_minutes:.1f} min)"
+                )
+                try:
+                    image_path.unlink()
+                except Exception:
+                    pass
+                continue
+
+            if age_minutes >= IMAGE_MAX_AGE_MINUTES:
+                logging.warning(
+                    f"  ⏰ Skipping stale image: timestamp {image_timestamp.isoformat()} "
+                    f"is {age_minutes:.1f} min old (max {IMAGE_MAX_AGE_MINUTES})"
+                )
+                try:
+                    image_path.unlink()
+                except Exception:
+                    pass
+                continue
+
+            logging.info(
+                f"  🕒 Image fresh: timestamp {image_timestamp.isoformat()} "
+                f"({age_minutes:.1f} min old; max {IMAGE_MAX_AGE_MINUTES})"
+            )
+
             if check_for_aurora_colors(image_path):
                 session_aurora_colors_found += 1
                 logging.info("  🌟 Aurora-like colors detected — asking AI for confirmation")
-                ai_answer = ask_ai_if_aurora(image_path, location)
+                ai_answer = ask_ai_if_aurora(image_path, location, negative_image)
                 if should_post_ai_answer(ai_answer, debug_mode):
                     logging.info("  🌌 AI confirms aurora — posting to Bluesky...")
                     if post_to_bluesky(image_path, location, kp_val):
