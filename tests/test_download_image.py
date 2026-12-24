@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 import pytest
 
@@ -88,3 +89,13 @@ def test_download_image_alomar_proxy_only_skips_direct(monkeypatch, tmp_path):
     assert calls[0].startswith(
         "https://images.weserv.nl/?url=https%3A%2F%2Fkho.unis.no%2Fupload%2FAlomar.jpg"
     )
+
+
+def test_trolltinden_uses_no_jpg_url():
+    expected = "https://www.yr.no/webcams/2/600/trolltinden"
+    for path in ("webcam_locations.json", "webcam_locations.example.json"):
+        data = json.loads(Path(path).read_text())
+        trolltinden = next(
+            cam for cam in data["webcams"] if "Trolltinden" in cam["place"]
+        )
+        assert trolltinden["urls"] == [expected]

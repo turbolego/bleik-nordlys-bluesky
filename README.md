@@ -62,7 +62,7 @@ Edit `webcam_locations.json` to add or replace public image URLs. The repository
     },
     {
       "place": "Trolltinden, Andøya (west)",
-      "urls": ["https://www.yr.no/webcams/2/600/trolltinden.jpg"]
+      "urls": ["https://www.yr.no/webcams/2/600/trolltinden"]
     }
   ]
 }
@@ -227,7 +227,7 @@ Example entry:
 
 **"No webcams configured"** — Check that `webcam_locations.json` exists and has direct image URLs.
 
-**"Image download failed"** — A camera may be offline, in daylight, or under maintenance. The bot falls back to Trolltinden, the only backup. Check the [BACC 6 ALOMAR page](https://kho.unis.no/data/BACC_ALOMAR.html) or the [Trolltinden cam](https://www.yr.no/webcams/2/600/trolltinden.jpg).
+**"Image download failed"** — A camera may be offline, in daylight, or under maintenance. The bot falls back to Trolltinden, the only backup. Check the [BACC 6 ALOMAR page](https://kho.unis.no/data/BACC_ALOMAR.html) or the [Trolltinden cam](https://www.yr.no/webcams/2/600/trolltinden).
 
 **"AI rate limit"** — Temporary; the bot skips AI checks until the quota resets.
 
