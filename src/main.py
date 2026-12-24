@@ -104,16 +104,25 @@ def get_validated_kp() -> Optional[float]:
         timestamp = last_entry.get("timestamp", "unknown")
         logging.info(f"Reading KP data from log entry at {timestamp}")
         
-        yr = last_entry.get("yr", {})
-        
-        # Return KP index if YR.no triggered
-        if yr.get("triggered", False):
-            kp_index = yr.get("kp_index", 0)
-            if kp_index > 0:
-                logging.info(f"Using validated KP from YR.no: {kp_index:.1f}")
-                return float(kp_index)
-        
-        logging.warning("YR.no not triggered in recent KP log (below threshold)")
+        # Return the KP value if the combined check triggered (YR, NOAA Kp, or OVATION).
+        decision = last_entry.get("decision") or {}
+        if decision.get("triggered"):
+            kp_value = decision.get("kp_value")
+            source = decision.get("source") or "log"
+            if kp_value is not None and float(kp_value) > 0:
+                logging.info(
+                    f"Using validated KP from workflow check: {float(kp_value):.1f} "
+                    f"(source={source})"
+                )
+                return float(kp_value)
+
+        # Backward compatibility with the old YR-only log schema.
+        yr = last_entry.get("yr") or {}
+        if yr.get("triggered", False) and yr.get("kp_index"):
+            logging.info(f"Using validated KP from YR.no log: {float(yr['kp_index']):.1f}")
+            return float(yr["kp_index"])
+
+        logging.warning("KP log has no triggered entry (below threshold or no data)")
         return None
         
     except Exception as e:
@@ -124,32 +133,34 @@ def get_validated_kp() -> Optional[float]:
 
 
 def fetch_current_kp() -> Optional[float]:
-    """Fetch the latest Kp index from NOAA as a fallback when YR.no is unavailable."""
-    endpoints = [
-        "https://services.swpc.noaa.gov/json/planetary/kp_index.json",
-        "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
-    ]
-    for url in endpoints:
-        try:
-            response = requests.get(url, timeout=15, headers={"User-Agent": "AuroraBot/1.0"})
-            response.raise_for_status()
-            data = response.json()
-            values: List[float] = []
-            if isinstance(data, list):
-                for entry in data:
-                    if not isinstance(entry, dict):
-                        continue
-                    raw = entry.get("kp_index")
-                    if raw is None:
-                        continue
-                    match = re.match(r"\s*(\d+(?:\.\d+)?)", str(raw))
-                    if match:
-                        values.append(float(match.group(1)))
-            if values:
-                # NOAA lists are chronological; the last entry is the most recent.
-                return values[-1]
-        except Exception as e:
-            logging.warning(f"NOAA Kp fallback failed ({url}): {e}")
+    """Fetch the latest Kp from NOAA's working product endpoint."""
+    url = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"
+    try:
+        response = requests.get(
+            url,
+            timeout=15,
+            headers={"User-Agent": "AuroraBot/1.0"},
+        )
+        response.raise_for_status()
+        data = response.json()
+        values: List[float] = []
+        if isinstance(data, list):
+            for entry in data:
+                if not isinstance(entry, dict):
+                    continue
+                raw = entry.get("Kp", entry.get("kp_index"))
+                if raw is None:
+                    continue
+                match = re.match(r"\s*(\d+(?:\.\d+)?)", str(raw))
+                if match:
+                    values.append(float(match.group(1)))
+        if values:
+            # NOAA lists are chronological; the last entry is the most recent.
+            kp = values[-1]
+            logging.info(f"Using NOAA Kp: {kp:.1f} ({url})")
+            return kp
+    except Exception as e:
+        logging.warning(f"NOAA Kp fallback failed ({url}): {e}")
     return None
 
 
@@ -628,7 +639,7 @@ def main():
     if validated_kp_str:
         try:
             kp_val = float(validated_kp_str)
-            logging.info(f"✅ Using validated KP from bash script: {kp_val:.1f}")
+            logging.info(f"✅ Using validated KP from workflow KP check: {kp_val:.1f}")
         except ValueError:
             logging.warning(f"Invalid VALIDATED_KP env var: {validated_kp_str}")
     
@@ -645,10 +656,10 @@ def main():
         if kp_val is not None:
             logging.info(f"Using fallback NOAA KP: {kp_val:.1f}")
     
-    # Fallback 3: Conservative estimate
+    # Fallback 3: no invented Kp; the workflow KP check is authoritative.
     if kp_val is None:
-        kp_val = MIN_KP_INDEX + 0.5
-        logging.warning(f"⚠️ Using estimated KP: {kp_val:.1f} (bash validation passed but no value available)")
+        kp_val = None
+        logging.warning("⚠️ No validated KP available; post text will show Kp index: n/a")
 
     webcams, current_index, stats = get_shuffled_urls()
     if not webcams:
