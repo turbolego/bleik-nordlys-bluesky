@@ -68,7 +68,7 @@ Edit `webcam_locations.json` to add or replace public image URLs. The repository
 }
 ```
 
-Use direct, publicly accessible image files (JPEG or PNG), not pages that embed the image. The BACC 6 feed updates every 5 minutes; the Trolltinden cam refreshes periodically. If ALOMAR is unavailable or in daylight, the bot falls back to Trolltinden, the only backup. `webcam_locations.example.json` contains the full list.
+Use direct, publicly accessible image files (JPEG or PNG), not pages that embed the image. The BACC 6 feed updates every 5 minutes; the Trolltinden cam refreshes periodically. ALOMAR is fetched only through the weserv proxy; Trolltinden is fetched directly. If ALOMAR is unavailable or in daylight, the bot falls back to Trolltinden, the only backup. `webcam_locations.example.json` contains the full list.
 
 ### 4. Set up GitHub Actions
 
@@ -155,7 +155,7 @@ See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/artic
 
 ### Image Freshness (OCR)
 
-Each downloaded frame is OCR'd for the timestamp burned into the image. ALOMAR uses `DD.MM.YY HH:MM:SS UTC`; Trolltinden uses `YYYY-MM-DD kl HH:MM` local time. If the timestamp cannot be read/parsed, or is older than `image_max_age_minutes` (default 15), the frame is skipped rather than analyzed/posted. Override with `MAX_IMAGE_AGE_MINUTES`.
+Each downloaded frame is OCR'd for the timestamp burned into the image. ALOMAR uses `DD.MM.YY HH:MM:SS UTC`; Trolltinden uses `YYYY-MM-DD kl HH:MM` local time. ALOMAR OCR uses the full frame: benchmarking showed top-band crops were slower with RapidOCR (top-60 ~2.05s vs full ~1.04s), and rec-only crops were too unreliable for the timestamp. If the timestamp cannot be read/parsed, or is older than `image_max_age_minutes` (default 15), the frame is skipped rather than analyzed/posted. Override with `MAX_IMAGE_AGE_MINUTES`.
 
 ## 🛠️ Advanced Configuration
 

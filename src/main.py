@@ -396,13 +396,41 @@ def download_image(
     timeout: int = 20,
     retries: int = 3,
     use_proxy: bool = True,
+    proxy_only: bool = False,
 ) -> bool:
     """Download image from url -> dest with retries and a proxy fallback.
 
     The direct camera host occasionally resets or blocks CI IPs; retrying
     transient failures and then fetching via a public image proxy keeps the
     primary ALOMAR feed working without changing the configured URL.
+
+    For ALOMAR, pass proxy_only=True to request the weserv proxy directly and
+    never contact the camera host.
     """
+    if proxy_only:
+        proxy_url = "https://images.weserv.nl/?url=" + urllib.parse.quote(url, safe="")
+        logging.info(f"Downloading {url} via image proxy only: {proxy_url}")
+        last_error = ""
+        for attempt in range(1, retries + 1):
+            ok, error = _download_once(proxy_url, dest, timeout)
+            if ok:
+                logging.info(f"Downloaded {url} via image proxy -> {dest}")
+                return True
+            last_error = error
+            if attempt < retries:
+                delay = 2 * attempt
+                logging.warning(
+                    f"Proxy download attempt {attempt}/{retries} failed for {url}: "
+                    f"{error}; retrying in {delay}s"
+                )
+                time.sleep(delay)
+            else:
+                logging.warning(
+                    f"Proxy download attempt {attempt}/{retries} failed for {url}: {error}"
+                )
+        logging.error(f"Failed to download {url} via image proxy after {retries} attempts: {last_error}")
+        return False
+
     last_error = ""
     for attempt in range(1, retries + 1):
         ok, error = _download_once(url, dest, timeout)
@@ -862,7 +890,7 @@ def main():
             image_path = TODAY_FOLDER / image_name
 
             logging.info(f"Processing {i + 1}/{len(webcams)} - {location}: {url}")
-            if not download_image(url, image_path):
+            if not download_image(url, image_path, proxy_only=is_alomar_url(url)):
                 logging.info("  ❌ Failed to download image")
                 continue
 
