@@ -67,3 +67,24 @@ def test_download_image_success_direct(monkeypatch, tmp_path):
     assert main.download_image("https://kho.unis.no/upload/Alomar.jpg", dest) is True
     assert dest.read_bytes() == b"direct-image"
     assert len(calls) == 1
+
+
+def test_download_image_alomar_proxy_only_skips_direct(monkeypatch, tmp_path):
+    dest = tmp_path / "cam.jpg"
+    calls = []
+
+    def fake_get(url, **kwargs):
+        calls.append(url)
+        if url.startswith("https://images.weserv.nl/"):
+            return FakeResponse(200, b"proxy-image")
+        raise AssertionError(f"direct request should not happen: {url}")
+
+    monkeypatch.setattr(main.requests, "get", fake_get)
+    monkeypatch.setattr(main.time, "sleep", lambda seconds: None)
+
+    assert main.download_image(main.ALOMAR_IMAGE_URL, dest, proxy_only=True) is True
+    assert dest.read_bytes() == b"proxy-image"
+    assert len(calls) == 1
+    assert calls[0].startswith(
+        "https://images.weserv.nl/?url=https%3A%2F%2Fkho.unis.no%2Fupload%2FAlomar.jpg"
+    )
