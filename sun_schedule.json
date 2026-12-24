@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-23T21:28:01.196034Z",
+  "updated_at": "2026-12-24T08:16:49.436317Z",
   "location": {
     "name": "ALOMAR",
     "latitude": 69.28,
@@ -9,14 +9,14 @@
   "sun_times": {
     "sunrise": null,
     "sunset": null,
-    "solar_noon": "2026-12-23T10:54:59+00:00",
+    "solar_noon": "2026-12-24T10:55:29+00:00",
     "day_length": 0,
-    "civil_twilight_begin": "2026-12-23T08:36:43+00:00",
-    "civil_twilight_end": "2026-12-23T13:13:16+00:00",
-    "nautical_twilight_begin": "2026-12-23T06:56:19+00:00",
-    "nautical_twilight_end": "2026-12-23T14:53:40+00:00",
-    "astronomical_twilight_begin": "2026-12-23T05:39:38+00:00",
-    "astronomical_twilight_end": "2026-12-23T16:10:21+00:00",
+    "civil_twilight_begin": "2026-12-24T08:36:52+00:00",
+    "civil_twilight_end": "2026-12-24T13:14:07+00:00",
+    "nautical_twilight_begin": "2026-12-24T06:56:35+00:00",
+    "nautical_twilight_end": "2026-12-24T14:54:23+00:00",
+    "astronomical_twilight_begin": "2026-12-24T05:39:57+00:00",
+    "astronomical_twilight_end": "2026-12-24T16:11:02+00:00",
     "polar_night": true
   },
   "dark_hours": {
