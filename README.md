@@ -1,8 +1,8 @@
 # ALOMAR Aurora Detection Bot 🌌
 
-An automated bot that monitors public webcams for aurora borealis (northern lights) and posts detections to Bluesky. This repository is preconfigured for **ALOMAR** (Arctic Lidar Observatory for Middle Atmosphere Research) on Andøya, Norway — **69.2800° N, 16.0100° E** (69° 16.80' N, 016° 00.60' E).
+An automated bot that monitors public webcams for aurora borealis (northern lights) and posts detections to Bluesky. This repository is preconfigured for **ALOMAR** (Arctic Lidar Observatory for Middle Atmosphere Research) on Andøya, Norway — **69.2800° N, 16.0100° E** (69° 16.80' N, 016° 00.60' E) — as the webcam source. The KP/OVATION location is **Bleik** (69.27262° N, 15.95544° E; YR ID `1-299384`).
 
-**ALOMAR (BACC 6 all-sky camera) is the primary source** (ZWO ASI174MC, 185° fisheye, updated every 5 minutes); **Trolltinden is the only backup** (YR.no cam on Andøya).
+**ALOMAR (BACC 6 all-sky camera) is the primary source** (ZWO ASI174MC, 185° fisheye, updated every 5 minutes); **Trolltinden is the only backup** (YR.no cam on Andøya). The KP/OVATION check uses Bleik's YR.no aurora observations plus NOAA Kp/OVATION (see [Combined KP / OVATION Check](#combined-kp--ovation-check)).
 
 <p align="center">
   <a href="https://kho.unis.no/data/BACC_ALOMAR.html">
@@ -14,7 +14,7 @@ An automated bot that monitors public webcams for aurora borealis (northern ligh
 
 ## Why ALOMAR?
 
-- **Location:** ALOMAR sits at 69.2800° N, 16.0100° E on Andøya, inside the auroral oval. At this geomagnetic latitude (around 67° N), Kp 1 is usually enough to see aurora, but this bot uses a conservative `min_kp_index: 3`.
+- **Location:** ALOMAR sits at 69.2800° N, 16.0100° E on Andøya, inside the auroral oval. At this geomagnetic latitude (around 67° N), Kp 1 is usually enough to see aurora, but the Kp gate is conservative (`min_kp_index: 3`); OVATION is the low-Kp backstop (`ovation_threshold: 20`).
 - **Polar night:** The sun does not rise from late November to mid-January. The bot uses astronomical twilight from `sun_schedule.json`, so it still runs through the dark hours.
 - **All-sky camera:** The BACC 6 camera (ZWO ASI174MC, F/1.4, 185° circular FOV) looks straight up, so it catches aurora overhead. Trolltinden is the only backup, adding a scenic view of west Andøya.
 - **Weather context:** The [ALOMAR RMR Weather Station](https://alomar.andoyaspace.no/rmrlidar/html/weather-weewx/seasons/index.html) provides local temperature, wind, humidity and pressure — useful context, though not a cloud-cover feed.
@@ -23,24 +23,31 @@ An automated bot that monitors public webcams for aurora borealis (northern ligh
 
 ### 1. Create your repository
 
-Click **Use this template** (or clone this repository) to create your own. The template is ready to run for ALOMAR; for another location, update the configuration files below.
+Click **Use this template** (or clone this repository) to create your own. The template is ready to run with ALOMAR webcams and the Bleik KP/OVATION location; for another location, update the configuration files below.
 
 ### 2. Configure your location
 
-Edit the `location` values in `config.json`:
+Edit the `location` values in `config.json` (this is the KP/OVATION location, not necessarily the webcam):
 
 ```json
 {
   "location": {
-    "name": "ALOMAR",
-    "latitude": 69.28,
-    "longitude": 16.01,
-    "yr_location_id": "1-299319"
+    "name": "Bleik",
+    "latitude": 69.27262,
+    "longitude": 15.95544,
+    "yr_location_id": "1-299384",
+    "time_zone": "Europe/Oslo"
+  },
+  "aurora": {
+    "min_kp_index": 3,
+    "ovation_threshold": 20,
+    "ovation_north_window": 4,
+    "ovation_lon_window": 2
   }
 }
 ```
 
-Keep the other settings unless you want to tune the bot. The YR.no location ID `1-299319` is Andenes, Nordland — the nearest YR.no location to ALOMAR. To find an ID for another place, open its YR.no page and copy the numeric ID from the location/API URL.
+Keep the other settings unless you want to tune the bot. The `location` block is **Bleik** (`1-299384`, 69.27262° N, 15.95544° E); the webcams remain ALOMAR/Trolltinden. To find an ID for another place, open its YR.no page and copy the numeric ID from the location/API URL.
 
 ### 3. Configure webcams
 
@@ -73,7 +80,7 @@ In your repository, go to **Settings → Secrets and variables → Actions** and
 
 The workflows use the repository's built-in `GITHUB_TOKEN` for automated commits; `COPILOT_PAT` is not used for Git pushes and needs its own permissions.
 
-Go to the **Actions** tab and enable the workflows. The bot runs during local astronomical darkness and when YR.no's Kp forecast passes the configured threshold.
+Go to the **Actions** tab and enable the workflows. The bot runs during local astronomical darkness and when the combined YR/NOAA KP/OVATION check passes (see below).
 
 ### 5. Test your setup
 
@@ -85,24 +92,30 @@ In the **Run workflow** form, enable **debug_mode**. For manual runs this bypass
 
 ## 📋 Configuration Reference
 
-### Kp Index Settings
+### Combined KP / OVATION Check
 
-The Kp gate is inclusive: a run starts when the YR.no Kp index is greater than or equal to `min_kp_index`.
+The workflow check uses YR.no Bleik aurora observations as the primary source, with NOAA as fallback/cross-check:
+
+1. **YR.no** `GET /api/v0/locations/1-299384/auroraobservations?language=nb` — current hourly `kpIndex`, `auroraValue`, condition, and cloud cover for Bleik. This is the location-specific nowcast.
+2. **NOAA Kp** `GET /products/noaa-planetary-k-index.json` — global 3-hour Kp (`Kp` field). Used when YR is below/at the gate or unavailable; it is a cross-check, not an average.
+3. **NOAA OVATION** `GET /json/ovation_aurora_latest.json` — global grid of aurora values. The helper checks the Bleik window `lat` to `lat + ovation_north_window` (default 4°) and `lon ± ovation_lon_window` (default 2°), and uses the peak. If the Kp values are below `min_kp_index` but the OVATION peak is at least `ovation_threshold` (default 20), the run triggers.
+
+Precedence: YR Kp ≥ `min_kp_index` → trigger; else NOAA Kp ≥ `min_kp_index` → trigger; else OVATION peak ≥ `ovation_threshold` → trigger with the latest available Kp in the post text (or 1.0 if none). The log writes all sources, timestamps, ages, the OVATION peak/band, and the decision.
 
 - `min_kp_index: 1` — very sensitive; best for 66–74° N if you want maximum sensitivity.
 - `min_kp_index: 2` — moderate; good for roughly 62–66° N.
-- `min_kp_index: 3` — **ALOMAR setting**; conservative, fewer posts and false positives.
+- `min_kp_index: 3` — **current Bleik setting**; conservative for the Kp gate, but OVATION can still trigger at low Kp.
 - `min_kp_index: 4+` — only strong events / lower latitudes.
 
-This repository is configured with `min_kp_index: 3`. At ALOMAR's latitude Kp 1 is often enough to see aurora, but 3 reduces posts and false positives; lower it to 1–2 if you want more detections.
+This repository uses `min_kp_index: 3` and `ovation_threshold: 20`. At Bleik/ALOMAR latitudes Kp 1–2 can produce aurora; OVATION is the low-Kp backstop. Lower `min_kp_index` to 1–2 for more Kp-based detections; raise `ovation_threshold` if you want fewer OVATION triggers.
 
 See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/articles/4411702484754-Aurora-forecast-on-Yr) for the latitude threshold table.
 
 ### Location-Specific Tips
 
-**ALOMAR / Andøya (69.28° N, 16.01° E)**
-- YR.no coverage is excellent; use the Andenes ID `1-299319`.
-- The current setting is `min_kp_index: 3` (conservative). Kp 1 is often enough at this latitude, but 3 reduces posts; lower it to 1–2 if you want more detections.
+**ALOMAR / Andøya (webcams) + Bleik (KP/OVATION)**
+- Webcams: ALOMAR BACC 6 primary; Trolltinden backup. KP/OVATION location: Bleik, YR ID `1-299384` (69.27262° N, 15.95544° E).
+- The current setting is `min_kp_index: 3` plus `ovation_threshold: 20`; OVATION is the low-Kp backstop. Kp 1–2 can produce aurora here; lower the Kp gate if you want more Kp-based detections.
 - Prefer the all-sky camera for overhead aurora; Trolltinden is the only backup and adds a horizon/context view.
 - Polar night: the sun stays below the horizon, but the bot still runs during astronomical darkness. Check the twilight times in `sun_schedule.json`.
 

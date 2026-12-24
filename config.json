@@ -1,18 +1,25 @@
 {
   "location": {
-    "name": "ALOMAR",
-    "latitude": 69.28,
-    "longitude": 16.01,
-    "yr_location_id": "1-299319"
+    "name": "Bleik",
+    "latitude": 69.27262,
+    "longitude": 15.95544,
+    "yr_location_id": "1-299384",
+    "time_zone": "Europe/Oslo"
   },
   "aurora": {
     "min_kp_index": 3,
+    "ovation_threshold": 20,
+    "ovation_north_window": 4,
+    "ovation_lon_window": 2,
     "image_max_age_minutes": 15,
     "max_runtime_minutes": 20,
     "images_per_session": 30
   },
   "api": {
+    "yr_aurora_observations_url": "https://www.yr.no/api/v0/locations/{location_id}/auroraobservations?language=nb",
     "yr_aurora_forecast_url": "https://www.yr.no/api/v0/locations/{location_id}/auroraforecast?language=nb",
+    "noaa_kp_url": "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json",
+    "noaa_ovation_url": "https://services.swpc.noaa.gov/json/ovation_aurora_latest.json",
     "sunrise_sunset_url": "https://api.sunrise-sunset.org/json?lat={lat}&lng={lng}&formatted=0"
   },
   "data": {
