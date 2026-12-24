@@ -140,9 +140,10 @@ See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/artic
 1. **Darkness gate** — reads the cached astronomical twilight times in `sun_schedule.json` and exits if it is not dark. At ALOMAR in mid-December, astronomical night is roughly 16:10–05:39 UTC.
 2. **Kp index gate** — queries the YR.no aurora forecast for location `1-299319` and exits if Kp is below `min_kp_index`.
 3. **Image download** — fetches frames from the configured cameras, starting with the BACC 6 ALOMAR all-sky camera (primary), then Trolltinden (the only backup).
-4. **Color pre-filter** — fast heuristic for aurora colors (green/purple) in the frame.
-5. **AI confirmation** — GitHub Copilot (auto model selection) validates aurora presence.
-6. **Posting** — uploads to Bluesky with location metadata.
+4. **Burnt-in timestamp OCR** — OCRs each frame (RapidOCR) and parses the camera timestamp. ALOMAR burns in `DD.MM.YY HH:MM:SS UTC`; Trolltinden burns in `YYYY-MM-DD kl HH:MM` local. Missing/unreadable timestamps or timestamps older than `image_max_age_minutes` (default 15) are skipped.
+5. **Color pre-filter** — fast heuristic for aurora colors (green/purple) in the frame.
+6. **AI confirmation** — GitHub Copilot (auto model selection) validates aurora presence.
+7. **Posting** — uploads to Bluesky with location metadata.
 
 ### Resource Management
 
@@ -151,6 +152,10 @@ See the [YR.no aurora forecast documentation](https://hjelp.yr.no/hc/en-us/artic
 - The color pre-filter reduces AI API calls.
 - The schedule updates automatically from the sunrise-sunset API, including polar-night twilight times.
 - Cameras are shuffled and processed in slices, with progress saved in `shuffle_state.json`.
+
+### Image Freshness (OCR)
+
+Each downloaded frame is OCR'd for the timestamp burned into the image. ALOMAR uses `DD.MM.YY HH:MM:SS UTC`; Trolltinden uses `YYYY-MM-DD kl HH:MM` local time. If the timestamp cannot be read/parsed, or is older than `image_max_age_minutes` (default 15), the frame is skipped rather than analyzed/posted. Override with `MAX_IMAGE_AGE_MINUTES`.
 
 ## 🛠️ Advanced Configuration
 
@@ -162,6 +167,7 @@ Override `config.json` values with environment variables:
 MIN_KP=1
 MAX_RUNTIME_MINUTES=30
 IMAGES_PER_SESSION=50
+MAX_IMAGE_AGE_MINUTES=10
 CONFIG_FILE=config.custom.json
 ```
 

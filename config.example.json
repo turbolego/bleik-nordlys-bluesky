@@ -11,6 +11,7 @@
     "ovation_threshold": 20,
     "ovation_north_window": 4,
     "ovation_lon_window": 2,
+    "image_max_age_minutes": 15,
     "max_runtime_minutes": 20,
     "images_per_session": 30
   },

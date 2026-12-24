@@ -4,3 +4,4 @@ atproto
 Pillow
 PyYAML
 pytest
+rapidocr-onnxruntime
