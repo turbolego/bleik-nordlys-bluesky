@@ -1,4 +1,5 @@
 from pathlib import Path
+import json
 
 import pytest
 
@@ -88,3 +89,35 @@ def test_download_image_alomar_proxy_only_skips_direct(monkeypatch, tmp_path):
     assert calls[0].startswith(
         "https://images.weserv.nl/?url=https%3A%2F%2Fkho.unis.no%2Fupload%2FAlomar.jpg"
     )
+
+
+def test_trolltinden_uses_no_jpg_url():
+    expected = "https://www.yr.no/webcams/2/600/trolltinden"
+    for path in ("webcam_locations.json", "webcam_locations.example.json"):
+        data = json.loads(Path(path).read_text())
+        trolltinden = next(
+            cam for cam in data["webcams"] if "Trolltinden" in cam["place"]
+        )
+        assert trolltinden["urls"] == [expected]
+
+
+def test_shuffle_state_reshuffles_when_webcam_list_changes(monkeypatch, tmp_path):
+    locations = tmp_path / "webcam_locations.json"
+    state_file = tmp_path / "shuffle_state.json"
+
+    def write_location(url):
+        locations.write_text(json.dumps({"webcams": [{"place": "A", "urls": [url]}]}))
+
+    monkeypatch.setattr(main, "WEBCAM_LOCATIONS_FILE", locations)
+    monkeypatch.setattr(main, "SHUFFLE_STATE_FILE", state_file)
+
+    write_location("https://example.com/a")
+    webcams, index, _ = main.get_shuffled_urls()
+    assert len(webcams) == 1
+    assert webcams[0]["url"] == "https://example.com/a"
+    assert index == 0
+
+    write_location("https://example.com/b")
+    webcams2, index2, _ = main.get_shuffled_urls()
+    assert webcams2[0]["url"] == "https://example.com/b"
+    assert index2 == 0

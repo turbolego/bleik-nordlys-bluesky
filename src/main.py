@@ -11,6 +11,7 @@ import logging
 import os
 import random
 import re
+import hashlib
 import shutil
 import subprocess
 import time
@@ -332,18 +333,30 @@ def load_webcam_locations() -> List[Dict[str, str]]:
         return []
 
 
+def webcam_fingerprint(webcam_list: List[Dict[str, str]]) -> str:
+    """Hash the effective webcam list so cached shuffle state can't go stale."""
+    payload = "\n".join(f"{item.get('place', '')}\t{item.get('url', '')}" for item in webcam_list)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def get_shuffled_urls() -> Tuple[List[Dict[str, str]], int, Dict[str, int]]:
     webcam_list = load_webcam_locations()
     if not webcam_list:
         return [], 0, {"total_processed": 0, "total_posted": 0}
 
     state = load_shuffle_state()
+    fingerprint = webcam_fingerprint(webcam_list)
 
-    if not state.get("shuffled_urls") or state.get("current_index", 0) >= len(state["shuffled_urls"]):
+    if (
+        not state.get("shuffled_urls")
+        or state.get("current_index", 0) >= len(state["shuffled_urls"])
+        or state.get("webcam_fingerprint") != fingerprint
+    ):
         logging.info(f"Shuffling {len(webcam_list)} webcams for fair processing")
         state["shuffled_urls"] = webcam_list.copy()
         random.shuffle(state["shuffled_urls"])
         state["current_index"] = 0
+        state["webcam_fingerprint"] = fingerprint
         state["cycle_count"] = state.get("cycle_count", 0) + 1
         save_shuffle_state(state)
 
