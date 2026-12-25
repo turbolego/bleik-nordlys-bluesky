@@ -1,22 +1,23 @@
 {
-  "updated_at": "2026-12-24T08:16:49.436317Z",
+  "updated_at": "2026-12-25T08:32:51.428897Z",
   "location": {
-    "name": "ALOMAR",
-    "latitude": 69.28,
-    "longitude": 16.01,
-    "yr_location_id": "1-299319"
+    "name": "Bleik",
+    "latitude": 69.27262,
+    "longitude": 15.95544,
+    "yr_location_id": "1-299384",
+    "time_zone": "Europe/Oslo"
   },
   "sun_times": {
     "sunrise": null,
     "sunset": null,
-    "solar_noon": "2026-12-24T10:55:29+00:00",
+    "solar_noon": "2026-12-25T10:56:12+00:00",
     "day_length": 0,
-    "civil_twilight_begin": "2026-12-24T08:36:52+00:00",
-    "civil_twilight_end": "2026-12-24T13:14:07+00:00",
-    "nautical_twilight_begin": "2026-12-24T06:56:35+00:00",
-    "nautical_twilight_end": "2026-12-24T14:54:23+00:00",
-    "astronomical_twilight_begin": "2026-12-24T05:39:57+00:00",
-    "astronomical_twilight_end": "2026-12-24T16:11:02+00:00",
+    "civil_twilight_begin": "2026-12-25T08:36:56+00:00",
+    "civil_twilight_end": "2026-12-25T13:15:28+00:00",
+    "nautical_twilight_begin": "2026-12-25T06:56:55+00:00",
+    "nautical_twilight_end": "2026-12-25T14:55:29+00:00",
+    "astronomical_twilight_begin": "2026-12-25T05:40:22+00:00",
+    "astronomical_twilight_end": "2026-12-25T16:12:03+00:00",
     "polar_night": true
   },
   "dark_hours": {
