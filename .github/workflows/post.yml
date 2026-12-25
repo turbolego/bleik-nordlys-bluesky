@@ -113,6 +113,16 @@ jobs:
             shuffle-state-v2-
         continue-on-error: true
 
+      - name: Debug webcam config
+        if: inputs.debug_mode
+        run: |
+          echo "--- HEAD webcam_locations.json ---"
+          git show HEAD:webcam_locations.json
+          echo "--- working tree ---"
+          cat webcam_locations.json
+          echo "--- loaded URLs ---"
+          python3 -c "import json; print([u for c in json.load(open('webcam_locations.json'))['webcams'] for u in c['urls']])"
+
       - name: Run Aurora Detection
         if: (steps.darkness.outcome == 'success' && steps.kp_check.outcome == 'success') || inputs.debug_mode
         run: python src/main.py
