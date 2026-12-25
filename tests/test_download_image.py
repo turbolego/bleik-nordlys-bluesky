@@ -91,8 +91,8 @@ def test_download_image_alomar_proxy_only_skips_direct(monkeypatch, tmp_path):
     )
 
 
-def test_trolltinden_uses_no_jpg_url():
-    expected = "https://www.yr.no/webcams/2/600/trolltinden"
+def test_trolltinden_uses_jpg_url():
+    expected = "https://www.yr.no/webcams/2/600/trolltinden.jpg"
     for path in ("webcam_locations.json", "webcam_locations.example.json"):
         data = json.loads(Path(path).read_text())
         trolltinden = next(

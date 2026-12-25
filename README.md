@@ -62,7 +62,7 @@ Edit `webcam_locations.json` to add or replace public image URLs. The repository
     },
     {
       "place": "Trolltinden, Andøya (west)",
-      "urls": ["https://www.yr.no/webcams/2/600/trolltinden"]
+      "urls": ["https://www.yr.no/webcams/2/600/trolltinden.jpg"]
     }
   ]
 }
