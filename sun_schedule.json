@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-25T08:32:51.428897Z",
+  "updated_at": "2026-12-26T08:07:42.676814Z",
   "location": {
     "name": "Bleik",
     "latitude": 69.27262,
@@ -10,14 +10,14 @@
   "sun_times": {
     "sunrise": null,
     "sunset": null,
-    "solar_noon": "2026-12-25T10:56:12+00:00",
+    "solar_noon": "2026-12-26T10:56:42+00:00",
     "day_length": 0,
-    "civil_twilight_begin": "2026-12-25T08:36:56+00:00",
-    "civil_twilight_end": "2026-12-25T13:15:28+00:00",
-    "nautical_twilight_begin": "2026-12-25T06:56:55+00:00",
-    "nautical_twilight_end": "2026-12-25T14:55:29+00:00",
-    "astronomical_twilight_begin": "2026-12-25T05:40:22+00:00",
-    "astronomical_twilight_end": "2026-12-25T16:12:03+00:00",
+    "civil_twilight_begin": "2026-12-26T08:36:45+00:00",
+    "civil_twilight_end": "2026-12-26T13:16:38+00:00",
+    "nautical_twilight_begin": "2026-12-26T06:57:00+00:00",
+    "nautical_twilight_end": "2026-12-26T14:56:24+00:00",
+    "astronomical_twilight_begin": "2026-12-26T05:40:30+00:00",
+    "astronomical_twilight_end": "2026-12-26T16:12:54+00:00",
     "polar_night": true
   },
   "dark_hours": {
